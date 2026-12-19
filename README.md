@@ -1,13 +1,15 @@
 # zpoly — Z-Predict: Private Parimutuel Prediction Market on Zcash
 
-> **Submission status (verified 2026-12-20): NOT READY TO SUBMIT.**
-> **Batch 2 is implemented:** the 8-route FastAPI API (`app/main.py`), settings (`app/config.py`),
-> DB services (`app/services/markets.py`, `ingest.py`, `resolve.py`), CLI scripts (`scripts/seed.py`,
-> `scripts/simulate_bet.py`), and **89 passing offline tests** (API, auth, ingest, resolve, privacy,
-> concurrency, timed 100-bet resolution). The API demo runs locally via `uvicorn app.main:app --reload`.
-> There is still **no UI (`static/` is absent), no collapsible Admin / Demo panel, and no demo video**;
-> `/` and `/admin` currently return a placeholder HTML shell. UI and submission-prep behavior is
-> labeled **planned** throughout this README and must not be presented as completed functionality.
+> **Submission status (verified 2026-12-20): NOT READY TO SUBMIT YET.**
+> **Batch 3 is implemented:** the full single-page dark UI (`static/index.html`, `static/app.js`,
+> local `static/qr.js`), market cards with progress bars/odds/5s polling/countdowns/public payout
+> summaries, market detail with the capped `recent_bets` tape, Place Bet modal with local inline-SVG
+> QR, and the collapsible Admin / Demo panel on `/` (auto-expanded on `/admin`). The 8-route API,
+> services, scripts, and **91 passing offline tests** are also in place. Browser smoke passed:
+> initial render 23 ms (wall 417 ms), bet-builder stopwatch 773 ms, pool refresh 2898 ms, Tailwind-CDN
+> blocked fallback PASS.
+> Remaining: final README verification (T034–T035), full timing/CDN verification (T036), 3-minute
+> demo video, final commit/push, and website form (T037–T040). No demo video exists yet.
 
 - **Event**: Zcash Build Weekend Kazakhstan (December 19–20, 2026; deadline 2026-12-20 23:59 UTC+5)
 - **Primary challenge**: **IV. Governance & Coordination** — the event guide explicitly lists
@@ -68,23 +70,24 @@ prototype for testnet or simulated funds only, not a real-money gambling product
 
 ### What works now?
 
-**The API demo is runnable; the browser UI is not built yet.** `tasks.md` has **24 of 40 tasks
-completed (T001–T024)** and 16 open (T025–T040: UI and submission prep). A git-ignored Python 3.13
-virtualenv (`.venv/`) was used for verification; `pytest -q` passes **89 tests**. The live API smoke
-(uvicorn + seed + simulator script + resolve + admin queue) passed on port 8000/8011 with fixture
-pools YES 1.50 / NO 0.60 ZEC, 2 simulated payout jobs totaling 2.10 ZEC, dust 0, replay 409.
+**The simulated app is runnable end to end (API + browser UI).** `tasks.md` has **33 of 40 tasks
+completed (T001–T033)** and 7 open (T034–T040: final README/verification/submission). A git-ignored
+Python 3.13 virtualenv (`.venv/`) was used for verification; `pytest -q` passes **91 tests**.
+Browser smoke (Playwright + system Chrome) passed the public UI, QR clipboard/decode checks, admin
+resolve/payout queue, create/duplicate/filters, quick simulate, flag-off check, and Tailwind-CDN-blocked
+fallback. Fixture pools were YES 1.50 / NO 0.60 ZEC, 2 simulated payout jobs totaling 2.10 ZEC, dust 0.
 
 | Item | Current status |
 | --- | --- |
 | Design and governance documents (`constitution.md`, `spec.md`, `plan.md`, `tasks.md`) | Present |
 | `.env.example`, `requirements.txt`, `.gitignore`, `LICENSE` (GPL-3.0), `README.md` | Present |
 | Batch 1 core: `app/db.py`, `app/models.py`, `app/zcash_client.py`, pure helpers in `app/services/pool.py` | Present |
-| `app/config.py`, `app/main.py` (8 API routes + placeholder `/`/`/admin`), `app/services/markets.py`, `ingest.py`, `resolve.py` | Present (Batch 2) |
+| `app/config.py`, `app/main.py` (8 API routes + `/`/`/admin` serving the SPA), `app/services/markets.py`, `ingest.py`, `resolve.py` | Present (Batch 2) |
+| `static/index.html`, `static/app.js`, local `static/qr.js` (single page, Place Bet modal, Admin / Demo panel, inline-SVG QR) | Present (Batch 3) |
 | `scripts/seed.py`, `scripts/simulate_bet.py` | Present — live smoke passed |
-| `tests/conftest.py`, `test_zcash_client.py`, `test_pool_math.py`, `test_api.py`, `test_privacy.py` | Present — 89 passing |
-| Runnable local API demo (simulated mode, in-memory-file SQLite) | Present — verified via uvicorn smoke |
-| Single-page UI (`static/index.html`, `static/app.js`, `static/qr.js`, Admin / Demo panel, QR, Place Bet) | **Missing (T025–T033)** |
-| Demo video and submission form | **Not done (T038–T040)** |
+| `tests/conftest.py`, `test_zcash_client.py`, `test_pool_math.py`, `test_api.py`, `test_privacy.py` | Present — 91 passing |
+| Runnable local demo UI + API (simulated mode, local SQLite) | Present — browser smoke passed; G1/G3 checks passed |
+| Demo video, final README verification, final commit/tag/push, website form | **Not done (T034–T040)** |
 
 The planned implementation order, file list, and acceptance criteria are in
 [`tasks.md`](./tasks.md). The design baseline is [`spec.md`](./spec.md) and
@@ -200,7 +203,7 @@ this repository today.
 
 ## 5. Repository Map & Exact File Paths
 
-### Present in the working tree (verified 2026-12-20, Batch 2)
+### Present in the working tree (verified 2026-12-20, Batch 3)
 
 ```text
 .env.example
@@ -211,7 +214,7 @@ LICENSE                              # GNU GPL v3.0
 constitution.md                      # v2.0.0 (amended 2026-12-20)
 spec.md
 plan.md
-tasks.md                             # 40 tasks; 24 complete (T001-T024), 16 open (T025-T040)
+tasks.md                             # 40 tasks; 33 complete (T001-T033), 7 open (T034-T040)
 .specify/feature.json
 .specify/memory/constitution.md      # mirror of constitution.md
 specs/001-zpredict-mvp/spec.md
@@ -222,46 +225,41 @@ app/config.py                        # Settings (env-driven, fail-closed validat
 app/db.py                            # aiosqlite connect/init, migrations, DDL, 4 indexes, 5 triggers, write_tx
 app/models.py                        # constants, AppError, Pydantic models, strict MemoPayload, 3 markets, 5 fixture bets
 app/zcash_client.py                  # ZcashClient, Bech32m validation, memo parse/build, Mock/Real stub, factory
-app/main.py                          # FastAPI app factory, lifespan, auth, error handlers, 8 JSON routes, placeholder `/`/`/admin`
+app/main.py                          # FastAPI app factory, lifespan, auth, error handlers, 8 JSON routes, static/SPA serving
 app/services/__init__.py
 app/services/pool.py                 # pure PayoutPlan/compute_payout_plan/public_market/time helpers
 app/services/markets.py              # list/detail (recent_bets allowlist), admin create, idempotent seed
 app/services/ingest.py               # idempotent txid ingestion, 202 pending below MIN_CONFIRMATIONS, mode checks
 app/services/resolve.py              # atomic resolve, VOID, payout rows, public summary, admin payout queue
+static/index.html                    # single-page public + collapsible Admin / Demo panel (Tailwind CDN + fallback CSS)
+static/app.js                        # polling, cards, filters, countdowns, detail, Place Bet modal, admin panel, QR
+static/qr.js                         # local vendored MIT qrcode-generator wrapped as window.ZPredictQR.toSvg
 scripts/seed.py                      # HTTP-only idempotent seeding (CLI --base-url, ADMIN_TOKEN env)
 scripts/simulate_bet.py              # HTTP-only five-bet fixture client (CLI --base-url, --market-id)
 tests/conftest.py                    # temp DB, Settings, TestClient, admin/ingest header, market/simulate fixtures
 tests/test_zcash_client.py           # memo schema, address validation, adapters
 tests/test_pool_math.py              # pure math + DB resolution/replay/rounding/VOID/real mode/concurrency/timed 100-bet
-tests/test_api.py                    # public/admin routes, auth, simulate/ingest, resolve, settings, mode consistency
-tests/test_privacy.py                # public allowlists, canary absence, admin-only queue, log redaction
-```
-
-### Planned but NOT present in the repository
-
-```text
-static/index.html                    # single-page public + collapsible Admin / Demo panel (T025)
-static/app.js                        # public/admin behavior, polling, modal, QR rendering (T027-T033)
-static/qr.js                         # local QR encoder window.ZPredictQR.toSvg, inline SVG (T026)
+tests/test_api.py                    # public/admin routes, auth, simulate/ingest, resolve, settings, static shell
+tests/test_privacy.py                # public allowlists, canary absence, admin-only queue, log redaction, static assets
 data/zpredict.db                     # runtime SQLite (git-ignored; created when the app runs)
 ```
 
-There is no `.env` and no `static/` directory in the current checkout. UI implementation, the full
-3-minute dry run, submission video/form, and final commit/tag/push remain open (T025–T040).
+There is no `.env` in the checkout. The demo video, final README verification, full timing/CDN
+verification (T036), mirror/dry-run check, final commit/tag/push, and website form remain open
+(T034–T040).
 
 ## 6. Installation
 
 ### Current installation reality
 
 Dependencies install from `requirements.txt`. A Python 3.13 virtualenv (`.venv/`, git-ignored) was
-created and `pip install -r requirements.txt` succeeded. The API entrypoint, services, and scripts
-are present and run; the single-page UI (`static/`) is still absent, so `/` and `/admin` currently
-serve a placeholder HTML shell.
+created and `pip install -r requirements.txt` succeeded. The API entrypoint, services, scripts, and
+single-page UI assets are present; `uvicorn app.main:app --reload` serves the complete simulated app.
 
 ### Prerequisites
 
-- Python 3.11+ (verified on Python 3.13.5 for Batch 1/2; Python 3.11/3.12 not separately tested)
-- A modern browser for the planned single-page UI
+- Python 3.11+ (verified on Python 3.13.5 for Batches 1–3; Python 3.11/3.12 not separately tested)
+- A modern browser (tested with system Chrome via Playwright; no browser automation is needed at runtime)
 - No Node.js, npm, Docker, PostgreSQL, or Redis is required by the design
 - Zcash testnet wallet only if manually testing real testnet payments later; not needed for
   simulated mode
@@ -283,14 +281,13 @@ pip install -r requirements.txt
 
 ## 7. Running the Project
 
-### Current reality (API runnable; UI placeholder)
+### Current reality (full simulated demo runnable)
 
-The FastAPI API and scripts run. `PATCH`-free reads, admin creation/resolution, simulator, ingest,
-and payout summary/queue routes are live; `/` and `/admin` currently return a minimal placeholder
-HTML shell (no `static/` UI yet). The simulated API smoke passed end to end; do not record the demo
-video until the UI (T025–T033) exists.
+The FastAPI API, scripts, and single-page UI run. `/` serves the dark market board, Place Bet modal,
+market detail, and collapsible Admin / Demo panel; `/admin` serves the same page with the panel
+auto-expanded. The browser smoke passed end to end. A ≤3-minute demo video has not been recorded yet.
 
-### Run commands (API demo, verified)
+### Run commands (verified)
 
 ```bash
 # Optional: create .env from the example
@@ -303,7 +300,9 @@ uvicorn app.main:app --reload
 
 Current URLs:
 
-- Placeholder HTML shell: `http://127.0.0.1:8000/` and `http://127.0.0.1:8000/admin` (no UI yet)
+- Public single-page app: `http://127.0.0.1:8000/`
+- Admin view (same page, Admin / Demo panel auto-expanded): `http://127.0.0.1:8000/admin`
+- Static assets: `/static/app.js` and `/static/qr.js` (local; Tailwind is the only external asset)
 - JSON API: `http://127.0.0.1:8000/api/markets` etc.
 
 Second-terminal demo commands (verified live with uvicorn):
@@ -356,13 +355,22 @@ tokens, private keys, seed phrases, or viewing keys in screenshots, logs, or the
 
 ### Current testing reality
 
-Batch 1/2 tests pass offline: **89 passed** with `.venv\Scripts\python.exe -m pytest -q`
+Batch 1–3 tests pass offline: **91 passed** with `.venv\Scripts\python.exe -m pytest -q`
 (Python 3.13.5). Coverage includes memo/address/adapter validation, pure and DB payout math,
 rounding dust, VOID, idempotent replay, concurrent deposits, deposit-vs-resolve race, timed
 100-bet resolution (measured 0.019 s, limit < 1.0 s), all 8 API routes, auth headers, simulator
 gating, ingest 202 pending/idempotency, startup mode consistency, public allowlists, privacy
-canaries, and log redaction. G1 UI render/bet-builder timings and G3 CDN-fallback checks remain
-pending until the UI exists (T033/T036).
+canaries, log redaction, and static UI shell/asset checks.
+
+Browser/time-box verification (Playwright with system Chrome, simulated mode):
+
+- Initial `/` render: 23 ms app timing (417 ms wall from navigation, including load) — limit < 2 s
+- Bet-builder stopwatch (click Place Bet → address/memo/QR rendered): 773 ms — limit < 30 s
+- Fixture pool refresh latency: 2898 ms — limit < 5 s
+- QR decode (jsQR): exact ZIP-321 URI matched with and without optional amount; clipboard verified
+- Tailwind CDN blocked (G3): cards, Place Bet address/memo/copy, local QR, quick simulate, and admin
+  resolve remained functional with inline fallback styling
+- ENABLE_SIMULATOR=false: panel quick-simulate section and modal simulate controls hidden
 
 ### Test command
 
@@ -415,15 +423,16 @@ Present test files (Batch 1/2):
 
 ### Critical current limitations
 
-- **Batch 2 only — API works, UI and demo video are missing.** The 8-route API, services, scripts,
-  and 89 offline tests exist and the simulated API smoke passes, but there is no `static/` UI,
-  no collapsible Admin / Demo panel, no QR/Place Bet browser flow, no demo video, and no final
-  submission package. This is the top blocker.
-- **Uncommitted Batch 1+2 changes.** Last pushed `HEAD` (`0a33afc...`) contains docs/config; all
-  Batch 1/2 code, tests, scripts, and doc updates are uncommitted working-tree changes that must
-  be committed and pushed (T039).
-- **Documentation is ahead of UI.** API behavior is implemented, but UI/QR/demo-video descriptions
-  remain planned until T025–T033 and T038–T040 complete; re-verify every claim before submitting.
+- **Demo video and final submission package are missing.** The simulated app (API + browser UI)
+  works and 91 offline tests plus browser smoke checks pass, but no ≤3-minute video has been
+  recorded, no final commit/tag/push has been done, and the website submission form is not submitted.
+  These are the remaining T034–T040 blockers.
+- **Uncommitted Batch 1–3 changes.** Last pushed `HEAD` (`e80737b...`) contains Batch 1+2; Batch 3
+  static UI/docs/task updates are uncommitted working-tree changes that must be committed and pushed
+  (T039).
+- **Final README verification is still open.** README commands and claims were verified by the
+  Batch 3 smoke, but T034–T036 (final doc pass, 3-minute dry run, full verification evidence) remain
+  open and must be completed against the final commit before submitting.
 
 ### Design and Zcash limitations (even after implementation)
 
@@ -480,16 +489,18 @@ Present test files (Batch 1/2):
 - During Build Weekend (December 19–20, 2026), the team defined the Z-Predict product constraints
   and an AI coding agent drafted `constitution.md`, `spec.md`, `plan.md`, `tasks.md`,
   `.env.example`, this `README.md`, the Batch 1 core modules (`app/db.py`, `app/models.py`,
-  `app/zcash_client.py`, pure helpers in `app/services/pool.py`), and Batch 2 API/services/scripts/
+  `app/zcash_client.py`, pure helpers in `app/services/pool.py`), Batch 2 API/services/scripts/
   tests (`app/config.py`, `app/main.py`, `app/services/markets.py`, `ingest.py`, `resolve.py`,
-  `scripts/seed.py`, `scripts/simulate_bet.py`, `tests/*`).
-- UI (`static/`), browser demo, demo video, final verification, and submission form are still to
-  be completed and must be accurately described here before submission.
+  `scripts/seed.py`, `scripts/simulate_bet.py`, `tests/*`), and Batch 3 UI (`static/index.html`,
+  `static/app.js`, local `static/qr.js`, with the MIT-licensed qrcode-generator vendored inside
+  `qr.js`).
+- Demo video, final verification/dry run, final commit/tag/push, and website form are still to be
+  completed and must be accurately described here before submission.
 
 ### AI assistance disclosure
 
 Significant AI assistance was used for the specification, architecture/planning, task breakdown,
-documentation, and Batch 1/2 code/tests in this repository (OpenCode coding agent). The team must
+documentation, and Batch 1–3 code/UI/tests in this repository (OpenCode coding agent). The team must
 review every artifact, be able to explain the implementation, and disclose any AI-generated
 application code added later. Do not submit code or claims the team cannot explain or demonstrate.
 
@@ -523,8 +534,8 @@ license headers intact.
   audible explanation. Show one use case from start to finish and working Zcash-related
   functionality; if all ZEC is simulated, say so explicitly.
 - **Telegram submission link:** `[TO ADD AFTER POSTING IN https://t.me/zcashkz/595]`
-- **Do not record yet:** the API works but the browser UI does not exist yet. The outline below is
-  for after T033 passes.
+- **Ready to record:** the simulated app (API + browser UI) passes the browser smoke; fill the
+  Telegram link and README placeholders in T038–T039.
 
 | Time | Planned screen / action | What it must show |
 | --- | --- | --- |
@@ -539,19 +550,19 @@ license headers intact.
 
 | Requirement | Status (2026-12-20) | Action / evidence |
 | --- | --- | --- |
-| Working implementation with meaningful Zcash use | **PARTIAL** | Runnable API/services/scripts and 89 passing tests; UI (T025–T033), browser demo, and video still missing |
-| Public GitHub repo accessible to judges | **NOT MET** | Remote is `https://github.com/cbetaXXX/zpoly.git`; docs commit `0a33afc` is pushed, Batch 1/2 changes are uncommitted; commit/push all files and verify public access |
-| Root `README.md` with setup, testing, limitations, attribution | **PARTIAL** | This file covers required sections but team role, commit hash, demo link, and runnable commands remain unresolved |
+| Working implementation with meaningful Zcash use | **PARTIAL** | Full simulated API + browser UI, 91 passing tests, browser smoke passed; real lightwalletd adapter remains a stub and demo video is missing |
+| Public GitHub repo accessible to judges | **NOT MET** | Remote is `https://github.com/cbetaXXX/zpoly.git`; Batch 1+2 commit `e80737b` is pushed, Batch 3 UI/doc changes are uncommitted; commit/push all files and verify public access |
+| Root `README.md` with setup, testing, limitations, attribution | **PARTIAL** | This file covers required sections and commands are verified; team role, demo link, and final commit hash remain unresolved |
 | Team names and roles | **PARTIAL** | One member listed; role and any teammates to confirm; no private contact details |
 | One primary challenge selected | **MET** | Challenge IV. Governance & Coordination (confirm with team before form) |
 | Project license | **MET** | GPL-3.0 in `LICENSE` and README |
-| Problem, audience, what works now, main use case | **MET in docs** | Sections 2–3; "what works now" distinguishes runnable API from missing UI |
-| Zcash integration: tools, network, guarantees, trust, privacy | **MET in docs** | Section 3; memo/address/adapters/ingest implemented and tested; no real lightwalletd or on-chain demo |
+| Problem, audience, what works now, main use case | **MET in docs** | Sections 2–3; "what works now" matches the runnable simulated app |
+| Zcash integration: tools, network, guarantees, trust, privacy | **MET in docs** | Section 3; memo/address/adapters/ingest/UI implemented and tested; no real lightwalletd or on-chain demo |
 | Installation: prerequisites, dependencies, install commands | **MET** | `pip install -r requirements.txt` verified on Python 3.13.5 |
-| Running: configuration and run commands | **PARTIAL** | API, scripts, and settings run and smoke-tested; `/` and `/admin` are placeholders, UI missing |
-| Testing: commands, expected results, reproduction | **PARTIAL** | 89 offline tests pass incl. API/privacy/concurrency/timing; UI G1/G3 checks and final E2E pending |
+| Running: configuration and run commands | **MET** | `uvicorn app.main:app --reload`, scripts, and browser UI smoke verified |
+| Testing: commands, expected results, reproduction | **PARTIAL** | 91 offline tests pass incl. API/privacy/concurrency/timing; browser smoke/G1/G3 passed; final T036 evidence/dry run pending |
 | Limitations: incomplete, known issues, trust, mocked parts | **MET in docs** | Section 9; honest about docs-only state, stub adapter, simulated payouts, privacy tradeoffs |
-| Existing work, third-party code, AI assistance | **MET in docs** | Section 10; Batch 1/2 code identified as AI-assisted; no third-party code vendored yet |
+| Existing work, third-party code, AI assistance | **MET in docs** | Section 10; Batch 1–3 code/UI identified as AI-assisted; vendored MIT qrcode-generator disclosed |
 | Real vs. simulated transparency | **MET in docs** | Section 4; simulated-only demo, real adapter is a stub, no real payouts |
 | Demo video ≤3 minutes posted in Telegram submission topic | **NOT MET** | Not recorded; link placeholder above |
 | Website form completed and reference saved | **NOT DONE** | Team action at `https://buildz.cash/submit`; requires registration email, KZT phone, full commit hash, Telegram video link; do not put these in README |
@@ -562,11 +573,11 @@ license headers intact.
 
 | Criterion | Weight | What exists now | Current assessment |
 | --- | --- | --- | --- |
-| Functionality | 30% | Runnable 8-route API, services, scripts, 89 passing tests; no UI, browser demo, or video | **Partial — working backend, incomplete end-to-end product** |
-| Use of Zcash | 25% | Memo parsing/address validation/adapters/ingest implemented and tested; no real lightwalletd integration, live deposits stubbed; no on-chain transaction demonstrated | **Partial — core boundary built, not yet real testnet** |
-| Usefulness & Creativity | 20% | Clear problem (private parimutuel prediction market) and audience; browser UI/demo not built yet | **Concept only — UI unproven** |
-| Privacy & Security | 15% | Public allowlists, privacy canary tests, log redaction, token gates, fail-closed modes covered by tests/docs; operator trust and own UI-side checks still pending | **Partial — strong tests/docs, trusted operator** |
-| Code Quality & Documentation | 10% | Detailed docs, tested Batch 1/2 modules, API/DB integration tests; UI and full E2E still absent | **Good backend start — not yet reproducible browser demo** |
+| Functionality | 30% | Working simulated API + browser UI, 91 passing tests, browser smoke passed; no demo video yet | **Good/Partial — working simulated product; real testnet and video missing** |
+| Use of Zcash | 25% | Memo parsing/address validation/adapters/ingest/UI bet builder implemented and tested; no real lightwalletd integration, live deposits stubbed; no on-chain transaction demonstrated | **Partial — core boundary + simulated demo, not real testnet** |
+| Usefulness & Creativity | 20% | Clear problem (private parimutuel prediction market) and audience; working simulated browser prototype | **Promising — real-world validation pending** |
+| Privacy & Security | 15% | Public allowlists, privacy canary tests, log redaction, token gates, fail-closed modes, admin-only queue tested; operator remains trusted | **Partial/Good — strong tests/docs, centralized trust** |
+| Code Quality & Documentation | 10% | Detailed docs, tested Batch 1–3 modules, API/DB/UI tests, honest limitations; final T036 evidence/dry run pending | **Good — final verification/submission steps pending** |
 
 ## License
 

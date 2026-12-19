@@ -158,6 +158,20 @@ def test_public_surfaces_never_expose_sensitive_canaries(
             assert address not in html.text
 
 
+def test_static_assets_contain_no_tokens_or_fixture_addresses(client, settings) -> None:
+    sensitive = [settings.admin_token, settings.ingest_token, *FIXTURE_PAYOUT_ADDRESSES.values()]
+    for path in ("/", "/admin", "/static/app.js", "/static/qr.js"):
+        response = client.get(path)
+        assert response.status_code == 200, path
+        for canary in sensitive:
+            assert canary not in response.text, f"{path} leaked {canary}"
+    # The static shell must not embed market data or admin fixtures.
+    html = client.get("/").text
+    assert "astana-minus20-jan-2027" not in html
+    assert "zec-above-100-2026" not in html
+    assert "kz-rate-cut-q1-2027" not in html
+
+
 def test_logs_never_contain_tokens_memos_payout_addresses_or_txids(
     client, admin_headers, ingest_headers, create_market, make_memo, settings, caplog
 ) -> None:

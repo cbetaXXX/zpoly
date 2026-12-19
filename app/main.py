@@ -8,13 +8,15 @@ import time
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Annotated, Any
 
 import aiosqlite
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.config import Settings
@@ -45,12 +47,15 @@ load_dotenv()
 
 logger = logging.getLogger("zpredict")
 
-_PLACEHOLDER_HTML = """<!doctype html>
+STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
+INDEX_HTML = STATIC_DIR / "index.html"
+
+_FALLBACK_HTML = """<!doctype html>
 <html lang="en">
 <head><meta charset="utf-8"><title>Z-Predict</title></head>
 <body>
 <h1>Z-Predict API</h1>
-<p>The JSON API is running. The single-page UI is not built yet (Batch 3).</p>
+<p>The JSON API is running. The UI asset static/index.html was not found.</p>
 </body>
 </html>
 """
@@ -197,16 +202,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         return response
 
     # ------------------------------------------------------------------
-    # Static page placeholders (full single-page UI arrives in Batch 3)
+    # Static single-page UI (local qr.js/app.js; Tailwind CDN is the only external asset)
     # ------------------------------------------------------------------
 
+    if STATIC_DIR.is_dir():
+        app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
+
+    def _index_response() -> Any:
+        if INDEX_HTML.is_file():
+            return FileResponse(
+                str(INDEX_HTML),
+                media_type="text/html",
+                headers={"Cache-Control": "no-cache"},
+            )
+        return HTMLResponse(content=_FALLBACK_HTML, headers={"Cache-Control": "no-cache"})
+
     @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-    async def public_shell() -> HTMLResponse:
-        return HTMLResponse(content=_PLACEHOLDER_HTML, headers={"Cache-Control": "no-cache"})
+    async def public_shell() -> Any:
+        return _index_response()
 
     @app.get("/admin", response_class=HTMLResponse, include_in_schema=False)
-    async def admin_shell() -> HTMLResponse:
-        return HTMLResponse(content=_PLACEHOLDER_HTML, headers={"Cache-Control": "no-cache"})
+    async def admin_shell() -> Any:
+        return _index_response()
 
     # ------------------------------------------------------------------
     # Public read routes

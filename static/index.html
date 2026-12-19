@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="icon" href="data:,">
+  <title>Z-Predict — Private Parimutuel Prediction Market</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    /* Functional fallback styles: the page stays usable when the Tailwind CDN is blocked. */
+    :root { color-scheme: dark; }
+    [hidden] { display: none !important; }
+    html, body { margin: 0; padding: 0; }
+    body { background: #020617; color: #e2e8f0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; }
+    body.modal-open { overflow: hidden; }
+    *, *::before, *::after { box-sizing: border-box; }
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { cursor: pointer; background: #1e293b; color: #f8fafc; border: 1px solid #475569; border-radius: .45rem; padding: .45rem .75rem; }
+    button:hover:not(:disabled) { background: #334155; }
+    button:disabled { cursor: not-allowed; opacity: .55; }
+    input, select, textarea { background: #020617; color: #f8fafc; border: 1px solid #475569; border-radius: .375rem; padding: .45rem .55rem; max-width: 100%; }
+    input:focus, select:focus, textarea:focus, button:focus-visible, summary:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
+    a { color: #7dd3fc; }
+    .page-shell { max-width: 1120px; margin: 0 auto; padding: 1rem; }
+    .fallback-card, .market-card, .admin-card { border: 1px solid #334155; border-radius: .75rem; padding: 1rem; margin-bottom: 1rem; background: #0f172a; }
+    .muted { color: #94a3b8; }
+    .error { color: #fda4af; min-height: 1.25rem; }
+    .success { color: #86efac; }
+    .modal-shell { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+    .modal-backdrop { position: absolute; inset: 0; background: rgba(2, 6, 23, .82); }
+    .modal-card { position: relative; z-index: 1; width: min(704px, 100%); max-height: 90vh; overflow-y: auto; background: #0f172a; border: 1px solid #334155; border-radius: .9rem; padding: 1.25rem; }
+    #qr-output svg { display: block; width: auto; height: auto; max-width: 100%; background: #ffffff; padding: 8px; border-radius: .5rem; }
+    .progress-track { display: flex; height: .75rem; overflow: hidden; border-radius: 999px; background: #1e293b; border: 1px solid #334155; margin: .5rem 0; }
+    .progress-yes { background: #10b981; }
+    .progress-no { background: #f43f5e; }
+    .badge-sim { display: inline-block; border: 1px solid #f59e0b; color: #fbbf24; border-radius: 999px; padding: .15rem .6rem; font-weight: 700; font-size: .75rem; letter-spacing: .04em; }
+    .filter-btn[aria-pressed="true"], .side-btn[aria-pressed="true"] { background: #0ea5e9; color: #020617; border-color: #38bdf8; font-weight: 700; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+    .break-any { overflow-wrap: anywhere; word-break: break-word; }
+    .toast { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 60; background: #0f172a; border: 1px solid #38bdf8; border-radius: .5rem; padding: .6rem 1rem; max-width: 90vw; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
+    details > summary { cursor: pointer; font-weight: 700; }
+    details > summary:focus { outline: 2px solid #38bdf8; outline-offset: 2px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: .45rem; border-bottom: 1px solid #334155; vertical-align: top; overflow-wrap: anywhere; }
+    th { color: #cbd5e1; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
+    .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 antialiased">
+  <div id="app-shell" class="page-shell max-w-6xl mx-auto px-4 py-6">
+    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4 mb-6">
+      <div>
+        <p class="text-xs uppercase tracking-[0.25em] text-sky-400 font-semibold">Zcash Build Weekend Kazakhstan 2026</p>
+        <h1 class="text-2xl md:text-3xl font-bold tracking-tight">Z-Predict <span class="text-slate-400 font-normal">· zpoly</span></h1>
+        <p class="text-sm text-slate-400 mt-1">Private binary parimutuel market · shielded ZEC memo payments · testnet / simulated only</p>
+      </div>
+      <div class="flex flex-wrap items-center gap-3">
+        <span id="mode-badge" class="badge-sim" hidden>SIMULATED</span>
+        <a href="/admin" class="text-sm underline text-sky-300">Admin view</a>
+        <a href="#admin-demo-panel" class="text-sm underline text-sky-300">Admin / Demo panel</a>
+      </div>
+    </header>
+
+    <main>
+      <section id="public-view" aria-labelledby="markets-heading">
+        <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+          <div>
+            <h2 id="markets-heading" class="text-xl font-semibold">Prediction markets</h2>
+            <p class="text-sm text-slate-400">Pools, implied probabilities, and multipliers refresh automatically (within 5 seconds). Payout addresses and per-bet data are never public.</p>
+          </div>
+          <div id="market-filters" class="flex flex-wrap gap-2" role="group" aria-label="Filter markets">
+            <button type="button" id="filter-all" class="filter-btn" data-filter="all" aria-pressed="true">All</button>
+            <button type="button" id="filter-active" class="filter-btn" data-filter="active" aria-pressed="false">Active</button>
+            <button type="button" id="filter-resolved" class="filter-btn" data-filter="resolved" aria-pressed="false">Resolved</button>
+          </div>
+        </div>
+
+        <p id="markets-status" class="text-sm text-slate-400 mb-4" role="status" aria-live="polite">Loading markets…</p>
+        <div id="markets-grid" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+
+        <section id="market-detail" class="fallback-card mt-6" aria-labelledby="detail-title" hidden>
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="text-xs uppercase tracking-wider text-sky-400 font-semibold">Market detail</p>
+              <h2 id="detail-title" class="text-xl font-semibold mt-1">Market</h2>
+            </div>
+            <button type="button" id="detail-close" aria-label="Close market detail">Close</button>
+          </div>
+          <div id="detail-summary" class="mt-3 text-sm text-slate-300"></div>
+          <div class="mt-4">
+            <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Recent anonymous bets</h3>
+            <p class="text-xs text-slate-500 mt-1">Only side, amount, and ingestion time are shown from the capped public tape (max 10, newest first).</p>
+            <ul id="detail-recent-bets" class="mt-2 space-y-1 text-sm"></ul>
+          </div>
+        </section>
+      </section>
+
+      <details id="admin-demo-panel" class="fallback-card mt-8">
+        <summary class="text-lg">Admin / Demo panel <span class="text-sm font-normal text-slate-400">(collapsible; auto-opens on /admin)</span></summary>
+        <div class="mt-4 space-y-6">
+          <p class="text-xs text-slate-400">The admin token is kept only in page memory for this tab. It is never written to localStorage, cookies, or the URL. Payout addresses appear only in the token-gated payout queue below.</p>
+
+          <section aria-labelledby="admin-auth-heading">
+            <h3 id="admin-auth-heading" class="text-sm font-semibold uppercase tracking-wider text-slate-400">Admin token</h3>
+            <div class="flex flex-wrap items-end gap-2 mt-2">
+              <label class="text-sm" for="admin-token">Admin token
+                <input id="admin-token" type="password" autocomplete="off" spellcheck="false" placeholder="ADMIN_TOKEN" class="block mt-1 w-64">
+              </label>
+              <button type="button" id="admin-load-btn">Load admin</button>
+              <span id="admin-status" class="text-sm" role="status" aria-live="polite"></span>
+            </div>
+          </section>
+
+          <section id="quick-simulate-section" aria-labelledby="quick-sim-heading" hidden>
+            <h3 id="quick-sim-heading" class="text-sm font-semibold uppercase tracking-wider text-slate-400">Quick simulated bet</h3>
+            <form id="quick-simulate-form" class="grid gap-3 md:grid-cols-2 mt-2" novalidate>
+              <label class="text-sm" for="quick-market">Market
+                <select id="quick-market" class="block mt-1 w-full"></select>
+              </label>
+              <label class="text-sm" for="quick-side">Side
+                <select id="quick-side" class="block mt-1 w-full">
+                  <option value="YES">YES</option>
+                  <option value="NO">NO</option>
+                </select>
+              </label>
+              <label class="text-sm" for="quick-amount">Amount (ZEC)
+                <input id="quick-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.50" class="block mt-1 w-full">
+              </label>
+              <label class="text-sm" for="quick-payout-address">Payout address (testnet u1-like UA)
+                <input id="quick-payout-address" type="text" autocomplete="off" spellcheck="false" placeholder="utest1..." class="block mt-1 w-full">
+              </label>
+              <div class="flex flex-wrap items-center gap-2 md:col-span-2">
+                <button type="submit" id="quick-simulate-btn">Simulate bet</button>
+                <span id="quick-simulate-result" class="text-sm" role="status" aria-live="polite"></span>
+              </div>
+              <p id="quick-simulate-error" class="error text-sm md:col-span-2" role="alert"></p>
+            </form>
+          </section>
+          <p id="simulator-off-note" class="text-sm text-slate-400" hidden>Simulator is disabled (ENABLE_SIMULATOR=false or real mode). Quick simulation and modal simulation are unavailable.</p>
+
+          <section aria-labelledby="create-market-heading">
+            <h3 id="create-market-heading" class="text-sm font-semibold uppercase tracking-wider text-slate-400">Create market (admin)</h3>
+            <form id="create-market-form" class="grid gap-3 md:grid-cols-2 mt-2" novalidate>
+              <label class="text-sm" for="create-market-id">Market id (lowercase slug)
+                <input id="create-market-id" type="text" autocomplete="off" placeholder="my-new-market" class="block mt-1 w-full">
+              </label>
+              <label class="text-sm" for="create-market-closes-at">Closes at (UTC ISO-8601)
+                <input id="create-market-closes-at" type="text" autocomplete="off" placeholder="2030-01-01T00:00:00Z" class="block mt-1 w-full">
+              </label>
+              <label class="text-sm md:col-span-2" for="create-market-question">Question
+                <input id="create-market-question" type="text" autocomplete="off" maxlength="280" class="block mt-1 w-full">
+              </label>
+              <label class="text-sm md:col-span-2" for="create-market-description">Description (optional)
+                <textarea id="create-market-description" rows="2" maxlength="2000" class="block mt-1 w-full"></textarea>
+              </label>
+              <label class="text-sm md:col-span-2" for="create-market-address">Market receiving shielded address (optional in simulated mode; required in real mode)
+                <input id="create-market-address" type="text" autocomplete="off" spellcheck="false" placeholder="utest1..." class="block mt-1 w-full">
+              </label>
+              <div class="flex flex-wrap items-center gap-2 md:col-span-2">
+                <button type="submit" id="create-market-btn">Create market</button>
+                <span id="create-market-result" class="text-sm" role="status" aria-live="polite"></span>
+              </div>
+              <p id="create-market-error" class="error text-sm md:col-span-2" role="alert"></p>
+            </form>
+          </section>
+
+          <section aria-labelledby="admin-markets-heading">
+            <h3 id="admin-markets-heading" class="text-sm font-semibold uppercase tracking-wider text-slate-400">Markets &amp; resolution</h3>
+            <div id="admin-markets" class="mt-2 space-y-3"></div>
+          </section>
+
+          <section id="admin-payout-queue" class="admin-card" aria-labelledby="admin-queue-title" hidden>
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h3 id="admin-queue-title" class="font-semibold">Payout queue</h3>
+                <p id="admin-queue-meta" class="text-xs text-slate-400 mt-1"></p>
+              </div>
+              <button type="button" id="admin-queue-close">Close queue</button>
+            </div>
+            <div id="admin-queue-content" class="mt-3 overflow-x-auto text-sm"></div>
+          </section>
+        </div>
+      </details>
+    </main>
+
+    <footer class="mt-10 border-t border-slate-800 pt-4 text-xs text-slate-500">
+      <p>Z-Predict demo: testnet or simulated ZEC only. No real payouts are broadcast. All data shown is public aggregates, capped recent-bet metadata, and aggregate payout status.</p>
+    </footer>
+  </div>
+
+  <!-- Place Bet modal -->
+  <div id="place-bet-modal" class="modal-shell" role="dialog" aria-modal="true" aria-labelledby="place-bet-title" hidden>
+    <div id="modal-backdrop" class="modal-backdrop" aria-hidden="true"></div>
+    <div class="modal-card" role="document">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <p class="text-xs uppercase tracking-wider text-sky-400 font-semibold">Shielded bet builder</p>
+          <h2 id="place-bet-title" class="text-xl font-semibold">Place Bet</h2>
+        </div>
+        <button type="button" id="modal-close" aria-label="Close Place Bet">Close</button>
+      </div>
+      <p id="modal-market-summary" class="text-sm text-slate-300 mt-2"></p>
+
+      <form id="bet-form" class="mt-4 space-y-4" novalidate>
+        <fieldset>
+          <legend class="text-sm font-semibold">Choose a side (required)</legend>
+          <div class="flex gap-2 mt-2">
+            <button type="button" id="side-yes" class="side-btn" data-side="YES" aria-pressed="false">YES</button>
+            <button type="button" id="side-no" class="side-btn" data-side="NO" aria-pressed="false">NO</button>
+          </div>
+        </fieldset>
+
+        <div>
+          <label class="text-sm font-semibold" for="payout-address">Your Zcash payout address (shielded unified address)</label>
+          <input id="payout-address" type="text" autocomplete="off" spellcheck="false" placeholder="utest1..." class="block mt-1 w-full">
+          <p class="text-xs text-slate-500 mt-1">Testnet unified address (utest1...). Transparent addresses are rejected. This value is used only in the memo and is never shown publicly.</p>
+        </div>
+
+        <div>
+          <label class="text-sm font-semibold" for="bet-amount">Amount in ZEC (optional)</label>
+          <input id="bet-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.50" class="block mt-1 w-full">
+          <p class="text-xs text-slate-500 mt-1">Up to 8 decimal places. This is only a QR/wallet prefill; the stake is the confirmed amount actually received on-chain. The memo never contains an amount.</p>
+        </div>
+
+        <p id="modal-error" class="error text-sm" role="alert" hidden></p>
+
+        <section id="bet-artifacts" class="space-y-4" aria-live="polite" hidden>
+          <div class="admin-card">
+            <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">1. Send shielded ZEC to this market address</h3>
+            <div class="flex flex-wrap items-start gap-2 mt-2">
+              <code id="shielded-address-output" class="mono text-sm flex-1"></code>
+              <button type="button" id="copy-address-btn">Copy address</button>
+            </div>
+          </div>
+
+          <div class="admin-card">
+            <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">2. Paste this JSON memo into the wallet memo field</h3>
+            <div class="flex flex-wrap items-start gap-2 mt-2">
+              <pre id="memo-output" class="mono text-xs flex-1 whitespace-pre-wrap"></pre>
+              <button type="button" id="copy-memo-btn">Copy memo</button>
+            </div>
+          </div>
+
+          <div class="admin-card">
+            <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">3. Scan the payment QR (ZIP-321, generated locally)</h3>
+            <div id="qr-output" class="mt-2"></div>
+            <p id="qr-error" class="error text-sm mt-2" role="alert" hidden></p>
+          </div>
+
+          <p id="artifact-helper" class="text-xs text-slate-400">The optional amount is only a QR/wallet prefill; your stake is the confirmed amount received on-chain. Public views show aggregate pools/odds, a capped recent anonymous bet tape (<code>side</code>, <code>amount_zatoshi</code>, <code>created_at</code> only), and aggregate payout status — never payout addresses, transaction references, or memos.</p>
+
+          <div id="modal-simulator-area" class="flex flex-wrap items-center gap-2" hidden>
+            <button type="button" id="modal-simulate-btn">Simulate this bet</button>
+            <span id="modal-simulate-hint" class="text-xs text-slate-400"></span>
+          </div>
+        </section>
+
+        <p id="modal-status" class="text-sm" role="status" aria-live="polite"></p>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <noscript>
+    <p class="page-shell">This demo requires JavaScript for the market board, Place Bet builder, and Admin / Demo panel.</p>
+  </noscript>
+  <script src="/static/qr.js" defer></script>
+  <script src="/static/app.js" defer></script>
+</body>
+</html>

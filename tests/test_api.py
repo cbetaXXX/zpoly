@@ -168,6 +168,43 @@ def test_seeded_markets_public_list_detail_and_open_summary(make_settings) -> No
         assert_error(client.get("/openapi.json"), 404, "NOT_FOUND")
 
 
+def test_static_ui_shell_and_local_assets_served(client) -> None:
+    for path in ("/", "/admin"):
+        response = client.get(path)
+        assert response.status_code == 200
+        assert response.headers["content-type"].startswith("text/html")
+        assert response.headers.get("cache-control") == "no-cache"
+        html = response.text
+        for required in (
+            'id="markets-grid"',
+            'id="market-filters"',
+            'id="market-detail"',
+            'id="place-bet-modal"',
+            'id="admin-demo-panel"',
+            'id="admin-token"',
+            'src="/static/qr.js"',
+            'src="/static/app.js"',
+        ):
+            assert required in html, required
+        # Only the Tailwind CDN may be an external asset; QR/app scripts are local.
+        external = re.findall(r"https?://[^\s\"'<>]+", html)
+        assert external == ["https://cdn.tailwindcss.com"], external
+        assert "open" not in re.search(r"<details[^>]*id=\"admin-demo-panel\"[^>]*>", html).group(0)
+
+    app_js = client.get("/static/app.js")
+    assert app_js.status_code == 200
+    assert "window.ZPredictApp" in app_js.text
+    assert "/api/dev/simulate-bet" in app_js.text
+    assert "window.ZPredictQR.toSvg" in app_js.text
+
+    qr_js = client.get("/static/qr.js")
+    assert qr_js.status_code == 200
+    assert "window.ZPredictQR" in qr_js.text
+    assert "toSvg" in qr_js.text
+    for forbidden in ("http://", "https://", "XMLHttpRequest", "fetch("):
+        assert forbidden not in qr_js.text
+
+
 def test_recent_bets_allowlist_order_and_cap(client, create_market, simulate_bet) -> None:
     market_id = "recent-tape-market"
     assert create_market(market_id).status_code == 201
