@@ -246,11 +246,11 @@ an empty winning pool, and a replay.
 
 A real bet is a shielded ZEC output to the market's shielded address whose memo is a UTF-8 JSON
 object encrypted on-chain by Zcash shielded note encryption. It contains exactly three keys. This
-valid testnet example is 208 bytes (within the 512-byte limit) and uses an example address from
-ZIP-321:
+valid testnet example is 209 bytes (within the 512-byte limit) and uses a testnet unified address
+derived from the Zcash unified-address test vectors:
 
 ```json
-{"market_id":"zec-above-100-2026","side":"YES","payout_addr":"utest1qpsw0d7s6e5t7dv8x8yyw5e4v4jh8p5kux6g5v4kthh0nngwh2c5ue2x8p3wxy7qsqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq7egr7p"}
+{"market_id":"zec-above-100-2026","side":"YES","payout_addr":"utest1l8xunezsvhq8fgzfl7404m450nwnd76zshscn6nfys7vyz2ywyh4cc5daaq0c7q2su5lqfh23sp7fkf3kt27ve5948mzpfdvckzaect2jtte308mkwlycj2u0eac077wu70vqrc6tw6"}
 ```
 
 | Aspect | Validation rule | Error code |

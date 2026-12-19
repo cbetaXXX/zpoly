@@ -1,11 +1,13 @@
 # zpoly — Z-Predict: Private Parimutuel Prediction Market on Zcash
 
 > **Submission status (verified 2026-12-20): NOT READY TO SUBMIT.**
-> This repository currently contains design documents, `.env.example`, this `README.md`, and
-> `LICENSE` only. The application, scripts, tests, and `requirements.txt` described below are
-> **not implemented in this repository**. There is no runnable demo, no passing test suite, and no
-> demo video yet. Design intent is labeled **planned** throughout this README and must not be
-> presented as completed functionality.
+> **Batch 2 is implemented:** the 8-route FastAPI API (`app/main.py`), settings (`app/config.py`),
+> DB services (`app/services/markets.py`, `ingest.py`, `resolve.py`), CLI scripts (`scripts/seed.py`,
+> `scripts/simulate_bet.py`), and **89 passing offline tests** (API, auth, ingest, resolve, privacy,
+> concurrency, timed 100-bet resolution). The API demo runs locally via `uvicorn app.main:app --reload`.
+> There is still **no UI (`static/` is absent), no collapsible Admin / Demo panel, and no demo video**;
+> `/` and `/admin` currently return a placeholder HTML shell. UI and submission-prep behavior is
+> labeled **planned** throughout this README and must not be presented as completed functionality.
 
 - **Event**: Zcash Build Weekend Kazakhstan (December 19–20, 2026; deadline 2026-12-20 23:59 UTC+5)
 - **Primary challenge**: **IV. Governance & Coordination** — the event guide explicitly lists
@@ -15,9 +17,9 @@
 - **Repository remote**: `https://github.com/cbetaXXX/zpoly.git` (configured as `origin`; public or
   judge access has not been verified)
 - **Application URL**: none yet; not deployed. Planned local demo URL is `http://127.0.0.1:8000/`.
-- **Current `HEAD`**: `145f2afe69bd5afc44e864c4476df9e6542d32c7` — the initial commit contains only
-  `LICENSE`; all other files are currently uncommitted/untracked and must be committed before
-  submission.
+- **Current `HEAD`**: `0a33afc26f02d5f7b60f278d8131c559af004d6d` — docs/constitution/spec/plan/tasks
+  commit; Batch 1 code/tests are currently uncommitted working-tree changes and must be committed
+  before submission. The initial commit `145f2af` contained only `LICENSE`.
 
 ## 1. Team
 
@@ -66,37 +68,41 @@ prototype for testnet or simulated funds only, not a real-money gambling product
 
 ### What works now?
 
-**Only the documentation package exists.** There is no executable application in the current
-tree, and `tasks.md` has 2 of 40 tasks completed (T001 constitution amendment and T002 spec sync); 38 implementation/submission tasks remain open.
+**The API demo is runnable; the browser UI is not built yet.** `tasks.md` has **24 of 40 tasks
+completed (T001–T024)** and 16 open (T025–T040: UI and submission prep). A git-ignored Python 3.13
+virtualenv (`.venv/`) was used for verification; `pytest -q` passes **89 tests**. The live API smoke
+(uvicorn + seed + simulator script + resolve + admin queue) passed on port 8000/8011 with fixture
+pools YES 1.50 / NO 0.60 ZEC, 2 simulated payout jobs totaling 2.10 ZEC, dust 0, replay 409.
 
 | Item | Current status |
 | --- | --- |
 | Design and governance documents (`constitution.md`, `spec.md`, `plan.md`, `tasks.md`) | Present |
-| `.env.example` | Present |
-| `LICENSE` (GPL-3.0) | Present |
-| `README.md` | Present (this file) |
-| Application code (`app/`, `static/`, `scripts/`, `tests/`, `requirements.txt`) | **Missing** |
-| Runnable demo, seeded markets, API, UI, simulator | **Not implemented** |
-| Automated tests | **Not implemented** |
-| Demo video and submission form | **Not done** |
+| `.env.example`, `requirements.txt`, `.gitignore`, `LICENSE` (GPL-3.0), `README.md` | Present |
+| Batch 1 core: `app/db.py`, `app/models.py`, `app/zcash_client.py`, pure helpers in `app/services/pool.py` | Present |
+| `app/config.py`, `app/main.py` (8 API routes + placeholder `/`/`/admin`), `app/services/markets.py`, `ingest.py`, `resolve.py` | Present (Batch 2) |
+| `scripts/seed.py`, `scripts/simulate_bet.py` | Present — live smoke passed |
+| `tests/conftest.py`, `test_zcash_client.py`, `test_pool_math.py`, `test_api.py`, `test_privacy.py` | Present — 89 passing |
+| Runnable local API demo (simulated mode, in-memory-file SQLite) | Present — verified via uvicorn smoke |
+| Single-page UI (`static/index.html`, `static/app.js`, `static/qr.js`, Admin / Demo panel, QR, Place Bet) | **Missing (T025–T033)** |
+| Demo video and submission form | **Not done (T038–T040)** |
 
 The planned implementation order, file list, and acceptance criteria are in
 [`tasks.md`](./tasks.md). The design baseline is [`spec.md`](./spec.md) and
 [`plan.md`](./plan.md), governed by [`constitution.md`](./constitution.md) (v2.0.0, amended
 2026-12-20; spec clarified 2026-12-20).
 
-### Demo data and payout example (planned, once implemented)
+### Demo data and payout example (API implemented; UI pending)
 
-The design uses three seeded demo markets: `astana-minus20-jan-2027` (Astana temperature at or
-below -20°C), `kz-rate-cut-q1-2027` (National Bank of Kazakhstan base-rate cut), and
-`zec-above-100-2026` (ZEC above $100 on 2026-12-31).
+Startup seeding and `scripts/seed.py` create three demo markets: `astana-minus20-jan-2027` (Astana
+temperature at or below -20°C), `kz-rate-cut-q1-2027` (National Bank of Kazakhstan base-rate cut),
+and `zec-above-100-2026` (ZEC above $100 on 2026-12-31).
 
 The reference simulated fixture bets on `zec-above-100-2026`: YES 0.50 ZEC from address A, YES 0.75
-ZEC from B, YES 0.25 ZEC from A, NO 0.40 ZEC from C, and NO 0.20 ZEC from D. This is planned to
-produce YES 1.50 ZEC, NO 0.60 ZEC, total 2.10 ZEC, implied probabilities 71.43% / 28.57%, and
-multipliers 1.40x / 3.50x. Resolving YES is planned to produce payouts of 1.05 ZEC to A
-(0.70 + 0.35) and 1.05 ZEC to B, i.e. 2 payout jobs, 2 simulated transactions, 2.10 ZEC total
-simulated distributed, 0 pending, 0 rounding dust. **None of this runs yet.**
+ZEC from B, YES 0.25 ZEC from A, NO 0.40 ZEC from C, and NO 0.20 ZEC from D. The API produces YES
+1.50 ZEC, NO 0.60 ZEC, total 2.10 ZEC, implied probabilities 71.43% / 28.57%, and multipliers
+1.40x / 3.50x. Resolving YES produces payouts of 1.05 ZEC to A (0.70 + 0.35) and 1.05 ZEC to B:
+2 payout jobs, 2 simulated transactions, 2.10 ZEC total simulated distributed, 0 pending, 0 rounding
+dust. **This flow works via the API and scripts; the browser UI for it is not built yet.**
 
 ## 3. Zcash Integration
 
@@ -194,77 +200,79 @@ this repository today.
 
 ## 5. Repository Map & Exact File Paths
 
-### Present in the working tree (verified 2026-12-20)
+### Present in the working tree (verified 2026-12-20, Batch 2)
 
 ```text
 .env.example
+.gitignore
+requirements.txt                     # pinned runtime + test dependencies
 README.md
 LICENSE                              # GNU GPL v3.0
 constitution.md                      # v2.0.0 (amended 2026-12-20)
 spec.md
 plan.md
-tasks.md                             # 40 tasks; T001-T002 complete, 38 open (T003-T040)
+tasks.md                             # 40 tasks; 24 complete (T001-T024), 16 open (T025-T040)
 .specify/feature.json
 .specify/memory/constitution.md      # mirror of constitution.md
 specs/001-zpredict-mvp/spec.md
 specs/001-zpredict-mvp/plan.md
 specs/001-zpredict-mvp/tasks.md
+app/__init__.py
+app/config.py                        # Settings (env-driven, fail-closed validation)
+app/db.py                            # aiosqlite connect/init, migrations, DDL, 4 indexes, 5 triggers, write_tx
+app/models.py                        # constants, AppError, Pydantic models, strict MemoPayload, 3 markets, 5 fixture bets
+app/zcash_client.py                  # ZcashClient, Bech32m validation, memo parse/build, Mock/Real stub, factory
+app/main.py                          # FastAPI app factory, lifespan, auth, error handlers, 8 JSON routes, placeholder `/`/`/admin`
+app/services/__init__.py
+app/services/pool.py                 # pure PayoutPlan/compute_payout_plan/public_market/time helpers
+app/services/markets.py              # list/detail (recent_bets allowlist), admin create, idempotent seed
+app/services/ingest.py               # idempotent txid ingestion, 202 pending below MIN_CONFIRMATIONS, mode checks
+app/services/resolve.py              # atomic resolve, VOID, payout rows, public summary, admin payout queue
+scripts/seed.py                      # HTTP-only idempotent seeding (CLI --base-url, ADMIN_TOKEN env)
+scripts/simulate_bet.py              # HTTP-only five-bet fixture client (CLI --base-url, --market-id)
+tests/conftest.py                    # temp DB, Settings, TestClient, admin/ingest header, market/simulate fixtures
+tests/test_zcash_client.py           # memo schema, address validation, adapters
+tests/test_pool_math.py              # pure math + DB resolution/replay/rounding/VOID/real mode/concurrency/timed 100-bet
+tests/test_api.py                    # public/admin routes, auth, simulate/ingest, resolve, settings, mode consistency
+tests/test_privacy.py                # public allowlists, canary absence, admin-only queue, log redaction
 ```
 
 ### Planned but NOT present in the repository
 
-These paths are defined by [`plan.md`](./plan.md) and [`tasks.md`](./tasks.md) and must be
-created by the listed tasks before any run or test command can work:
-
 ```text
-requirements.txt
-.gitignore
-app/__init__.py
-app/main.py                          # FastAPI app factory, routes, settings, static serving
-app/db.py                            # aiosqlite connection, migrations, DDL, write_tx
-app/models.py                        # strict Pydantic models, constants, DEMO_MARKETS, fixture
-app/zcash_client.py                  # ZcashClient interface, memo parser, adapters, Bech32m
-app/services/__init__.py
-app/services/pool.py                 # market services, ingest, payout math, resolution
-static/index.html                    # single-page public + collapsible Admin / Demo panel
-static/app.js                        # public/admin behavior, polling, modal, QR rendering
-static/qr.js                         # local MIT QR encoder, inline SVG, no QR CDN
-scripts/seed.py                      # HTTP-only seeding of the three demo markets
-scripts/simulate_bet.py              # HTTP-only five-bet fixture client
-tests/conftest.py
-tests/test_zcash_client.py           # memo + address validation
-tests/test_pool_math.py              # payout math + resolution/idempotency
-tests/test_api.py                    # API, auth, modes, simulate/ingest
-tests/test_privacy.py                # public allowlists and canary checks
-data/zpredict.db                     # runtime SQLite (git-ignored; not yet created)
+static/index.html                    # single-page public + collapsible Admin / Demo panel (T025)
+static/app.js                        # public/admin behavior, polling, modal, QR rendering (T027-T033)
+static/qr.js                         # local QR encoder window.ZPredictQR.toSvg, inline SVG (T026)
+data/zpredict.db                     # runtime SQLite (git-ignored; created when the app runs)
 ```
 
-There is no `.env`, no `app/`, no `static/`, no `scripts/`, no `tests/`, and no `requirements.txt`
-in the current checkout.
+There is no `.env` and no `static/` directory in the current checkout. UI implementation, the full
+3-minute dry run, submission video/form, and final commit/tag/push remain open (T025–T040).
 
 ## 6. Installation
 
 ### Current installation reality
 
-Nothing needs to be installed to read the documentation, but **there is no application to
-install or run yet**. The planned dependency file `requirements.txt` and the planned `app/`
-package are absent.
+Dependencies install from `requirements.txt`. A Python 3.13 virtualenv (`.venv/`, git-ignored) was
+created and `pip install -r requirements.txt` succeeded. The API entrypoint, services, and scripts
+are present and run; the single-page UI (`static/`) is still absent, so `/` and `/admin` currently
+serve a placeholder HTML shell.
 
-### Prerequisites (for the planned application)
+### Prerequisites
 
-- Python 3.11+ (the planned code uses Python 3.11+ features; a clean Python 3.11+ run has not
-  been performed because the code does not exist)
+- Python 3.11+ (verified on Python 3.13.5 for Batch 1/2; Python 3.11/3.12 not separately tested)
 - A modern browser for the planned single-page UI
 - No Node.js, npm, Docker, PostgreSQL, or Redis is required by the design
 - Zcash testnet wallet only if manually testing real testnet payments later; not needed for
   simulated mode
 
-### Planned dependencies (`requirements.txt`; file currently missing)
+### Dependencies (`requirements.txt`, pinned)
 
-- Runtime: `fastapi`, `uvicorn[standard]`, `aiosqlite`, `pydantic`, `python-dotenv`
-- Tests: `pytest`, `httpx`
+- Runtime: `fastapi==0.115.14`, `uvicorn[standard]==0.34.3`, `aiosqlite==0.21.0`,
+  `pydantic==2.14.4`, `python-dotenv==1.2.4`
+- Tests: `pytest==9.2.0`, `httpx==0.28.1`
 
-### Planned installation commands (not runnable yet)
+### Installation commands (verified for Batch 1/2)
 
 ```bash
 python -m venv .venv
@@ -273,64 +281,63 @@ python -m venv .venv
 pip install -r requirements.txt
 ```
 
-`pip install -r requirements.txt` will fail in the current tree because `requirements.txt` has not
-been created. Version pins are to be added when T003 is implemented.
-
 ## 7. Running the Project
 
-### Current reality
+### Current reality (API runnable; UI placeholder)
 
-There is no `app/main.py`, so the run command below fails today with a module-not-found error.
-There are no scripts, so seeding and simulation fail today as well. Do not record a demo until
-Phase 3 and Phase 4 of `tasks.md` are complete and verified.
+The FastAPI API and scripts run. `PATCH`-free reads, admin creation/resolution, simulator, ingest,
+and payout summary/queue routes are live; `/` and `/admin` currently return a minimal placeholder
+HTML shell (no `static/` UI yet). The simulated API smoke passed end to end; do not record the demo
+video until the UI (T025–T033) exists.
 
-### Planned run commands (from `plan.md` / `tasks.md`; currently not runnable)
+### Run commands (API demo, verified)
 
 ```bash
 # Optional: create .env from the example
 # Windows: copy .env.example .env
 # macOS/Linux: cp .env.example .env
 
-# Start the full app (planned single command, from repository root)
+# Start the app from repository root (simulated mode defaults)
 uvicorn app.main:app --reload
 ```
 
-Planned URLs once implemented:
+Current URLs:
 
-- Public page: `http://127.0.0.1:8000/`
-- Admin shell (same single page, Admin / Demo panel auto-expanded): `http://127.0.0.1:8000/admin`
+- Placeholder HTML shell: `http://127.0.0.1:8000/` and `http://127.0.0.1:8000/admin` (no UI yet)
+- JSON API: `http://127.0.0.1:8000/api/markets` etc.
 
-Planned second-terminal demo commands (from `tasks.md` T024 / T033):
+Second-terminal demo commands (verified live with uvicorn):
 
 ```bash
-python scripts/seed.py                                      # idempotent 3-market seed over HTTP
+python scripts/seed.py                                          # idempotent 3-market seed over HTTP
 python scripts/simulate_bet.py --market-id zec-above-100-2026   # five simulated fixture bets
 ```
 
-Planned local dev admin token from `.env.example`: `dev-admin-token-change-me`. It is a
-placeholder for local simulated demos only; change it before exposing the app, and never commit a
-real `.env`.
+Both scripts accept `--base-url` (default `http://127.0.0.1:8000`) and use `ADMIN_TOKEN` from the
+environment for seeding. Local dev admin token from `.env.example`: `dev-admin-token-change-me`.
+It is a placeholder for local simulated demos only; change it before exposing the app, and never
+commit a real `.env`.
 
 ### Environment variables from `.env.example`
 
-| Variable | Value in `.env.example` | Planned behavior | Current status |
+| Variable | Value in `.env.example` | Behavior | Current status (Batch 2) |
 | --- | --- | --- | --- |
-| `ZEC_MODE` | `simulated` | `simulated` (default) or `real`; invalid values fail startup; real mode is fail-closed stub only | Documented only; no code reads it |
-| `ZEC_NETWORK` | `testnet` | Testnet only; `mainnet` is refused by the planned settings validation | Documented only |
-| `DATABASE_PATH` | `data/zpredict.db` | SQLite file path; parent directory created on init; runtime `data/` must be git-ignored | Documented only; no DB exists |
+| `ZEC_MODE` | `simulated` | `simulated` (default) or `real`; invalid values fail startup; real mode is fail-closed stub only | Read by `app/config.py`; validated at startup |
+| `ZEC_NETWORK` | `testnet` | Testnet only; `mainnet` is refused by the planned settings validation | Read by `app/config.py` |
+| `DATABASE_PATH` | `data/zpredict.db` | SQLite file path; parent directory created on init; runtime `data/` must be git-ignored | Read by `app/config.py`; created at runtime under git-ignored `data/` |
 | `ADMIN_TOKEN` | `dev-admin-token-change-me` | Shared admin secret for `X-Admin-Token` (alias `ADMIN_TOKEN`) on `POST /api/markets`, resolve, and admin payout queue; real mode must refuse default/missing value | Dev placeholder only |
 | `INGEST_TOKEN` | `dev-ingest-token-change-me` | Separate shared secret for `X-Ingest-Token` (alias `INGEST_TOKEN`) on `POST /api/zcash/ingest` in both modes; real mode must refuse default/missing value | Dev placeholder only |
-| `ENABLE_SIMULATOR` | `true` | Effective only when `ZEC_MODE=simulated`; gates `POST /api/dev/simulate-bet` and UI simulator controls; forced off in real mode; public `simulator_enabled` reflects it | Documented only |
-| `SEED_DEMO_MARKETS` | `true` | Idempotently seed the three demo markets at startup; set `false` for tests/API-only runs | Documented only |
-| `RECENT_BETS_LIMIT` | `10` | Maximum number of newest public `recent_bets` entries | Documented only |
-| `MIN_CONFIRMATIONS` | `1` | Ingest calls below this confirmation count return `202 pending: true` without writing; no credit until met | Documented only |
+| `ENABLE_SIMULATOR` | `true` | Effective only when `ZEC_MODE=simulated`; gates `POST /api/dev/simulate-bet` and UI simulator controls; forced off in real mode; public `simulator_enabled` reflects it | Read by `app/config.py` |
+| `SEED_DEMO_MARKETS` | `true` | Idempotently seed the three demo markets at startup; set `false` for tests/API-only runs | Read by `app/config.py` |
+| `RECENT_BETS_LIMIT` | `10` | Maximum number of newest public `recent_bets` entries | Read by `app/config.py` |
+| `MIN_CONFIRMATIONS` | `1` | Ingest calls below this confirmation count return `202 pending: true` without writing; no credit until met | Read by `app/config.py` |
 | `LIGHTWALLETD_URL` | empty | Reserved for the real adapter; empty means real stub reports `not_implemented`; unused by simulation | Reserved; real adapter not implemented |
 | `ZEC_VIEWING_KEY` | commented out (`# ZEC_VIEWING_KEY=`) | Placeholder only; not consumed by the planned MVP settings or the fail-closed real stub; never commit a real viewing key | Not used |
 
 Secrets and privacy: keep `.env` out of Git, use placeholders in docs and videos, and never put
 tokens, private keys, seed phrases, or viewing keys in screenshots, logs, or the demo video.
 
-### Planned demo API surface (not implemented)
+### API surface (implemented in `app/main.py`; UI planned)
 
 | Method | Path | Auth | Planned behavior |
 | --- | --- | --- | --- |
@@ -349,23 +356,27 @@ tokens, private keys, seed phrases, or viewing keys in screenshots, logs, or the
 
 ### Current testing reality
 
-There are no tests, no `tests/` directory, and no test dependencies installed. `pytest -q` is the
-planned command, but in the current tree it cannot verify any functionality. A passing test run
-is a required submission item and is currently **missing**.
+Batch 1/2 tests pass offline: **89 passed** with `.venv\Scripts\python.exe -m pytest -q`
+(Python 3.13.5). Coverage includes memo/address/adapter validation, pure and DB payout math,
+rounding dust, VOID, idempotent replay, concurrent deposits, deposit-vs-resolve race, timed
+100-bet resolution (measured 0.019 s, limit < 1.0 s), all 8 API routes, auth headers, simulator
+gating, ingest 202 pending/idempotency, startup mode consistency, public allowlists, privacy
+canaries, and log redaction. G1 UI render/bet-builder timings and G3 CDN-fallback checks remain
+pending until the UI exists (T033/T036).
 
-### Planned test command (once tests exist)
+### Test command
 
 ```bash
 pytest -q
 ```
 
-Planned offline test files (all currently missing):
+Present test files (Batch 1/2):
 
-- `tests/conftest.py` — temporary SQLite DB, settings, app/TestClient fixtures
+- `tests/conftest.py` — temp DB, Settings, TestClient, admin/ingest header, market/simulate/memo fixtures
 - `tests/test_zcash_client.py` — memo parsing, strict Pydantic validation, address checks, adapters
-- `tests/test_pool_math.py` — integer payout math, rounding dust, VOID, idempotent resolution, concurrency
-- `tests/test_api.py` — public/admin endpoints, auth, simulate/ingest gating, error redaction
-- `tests/test_privacy.py` — public allowlists, canary payout address/txid/memo absence, logs
+- `tests/test_pool_math.py` — pure payout/display math + DB resolution, rounding, VOID, real-mode pending, concurrency, timed 100-bet resolve
+- `tests/test_api.py` — public/admin routes, auth, simulate/ingest gating, resolve, settings, error redaction
+- `tests/test_privacy.py` — public allowlists, canary absence, admin-only queue, log redaction
 
 ### Expected results once implemented (from `spec.md` / `plan.md`)
 
@@ -404,14 +415,15 @@ Planned offline test files (all currently missing):
 
 ### Critical current limitations
 
-- **No implementation exists.** The repository is a documentation package only; there is no
-  working core feature, no API, no UI, no simulator, no tests, and no demo. This is the top
-  blocker for submission.
-- **Uncommitted files.** Current `HEAD` (`145f2af...`) contains only `LICENSE`; all docs,
-  `.env.example`, and `README.md` are untracked and must be committed and pushed.
-- **Documentation is ahead of code.** This README intentionally describes the planned contract.
-  After implementation, every command, field, and claim must be re-verified against the actual
-  code before recording the video or submitting.
+- **Batch 2 only — API works, UI and demo video are missing.** The 8-route API, services, scripts,
+  and 89 offline tests exist and the simulated API smoke passes, but there is no `static/` UI,
+  no collapsible Admin / Demo panel, no QR/Place Bet browser flow, no demo video, and no final
+  submission package. This is the top blocker.
+- **Uncommitted Batch 1+2 changes.** Last pushed `HEAD` (`0a33afc...`) contains docs/config; all
+  Batch 1/2 code, tests, scripts, and doc updates are uncommitted working-tree changes that must
+  be committed and pushed (T039).
+- **Documentation is ahead of UI.** API behavior is implemented, but UI/QR/demo-video descriptions
+  remain planned until T025–T033 and T038–T040 complete; re-verify every claim before submitting.
 
 ### Design and Zcash limitations (even after implementation)
 
@@ -467,16 +479,19 @@ Planned offline test files (all currently missing):
   `LICENSE` (GPL-3.0). There was no application code or README content in that commit.
 - During Build Weekend (December 19–20, 2026), the team defined the Z-Predict product constraints
   and an AI coding agent drafted `constitution.md`, `spec.md`, `plan.md`, `tasks.md`,
-  `.env.example`, and this `README.md`. No implementation code has been written yet.
-- Team contributions to implementation, tests, demo, and final verification are still to be
-  completed and must be accurately described here before submission.
+  `.env.example`, this `README.md`, the Batch 1 core modules (`app/db.py`, `app/models.py`,
+  `app/zcash_client.py`, pure helpers in `app/services/pool.py`), and Batch 2 API/services/scripts/
+  tests (`app/config.py`, `app/main.py`, `app/services/markets.py`, `ingest.py`, `resolve.py`,
+  `scripts/seed.py`, `scripts/simulate_bet.py`, `tests/*`).
+- UI (`static/`), browser demo, demo video, final verification, and submission form are still to
+  be completed and must be accurately described here before submission.
 
 ### AI assistance disclosure
 
 Significant AI assistance was used for the specification, architecture/planning, task breakdown,
-and documentation in this repository (OpenCode coding agent). The team must review every
-artifact, be able to explain the implementation, and disclose any AI-generated application code
-added later. Do not submit code or claims the team cannot explain or demonstrate.
+documentation, and Batch 1/2 code/tests in this repository (OpenCode coding agent). The team must
+review every artifact, be able to explain the implementation, and disclose any AI-generated
+application code added later. Do not submit code or claims the team cannot explain or demonstrate.
 
 ### Reused code and third-party components
 
@@ -508,8 +523,8 @@ license headers intact.
   audible explanation. Show one use case from start to finish and working Zcash-related
   functionality; if all ZEC is simulated, say so explicitly.
 - **Telegram submission link:** `[TO ADD AFTER POSTING IN https://t.me/zcashkz/595]`
-- **Do not record yet:** there is no working app. The planned outline below is for after T033
-  passes.
+- **Do not record yet:** the API works but the browser UI does not exist yet. The outline below is
+  for after T033 passes.
 
 | Time | Planned screen / action | What it must show |
 | --- | --- | --- |
@@ -524,34 +539,34 @@ license headers intact.
 
 | Requirement | Status (2026-12-20) | Action / evidence |
 | --- | --- | --- |
-| Working implementation with meaningful Zcash use | **NOT MET** | Implement T007–T033; current repo has no app code and no demonstrated Zcash functionality |
-| Public GitHub repo accessible to judges | **NOT MET** | Remote is `https://github.com/cbetaXXX/zpoly.git`; HEAD contains only `LICENSE`; commit/push all files and verify public access |
+| Working implementation with meaningful Zcash use | **PARTIAL** | Runnable API/services/scripts and 89 passing tests; UI (T025–T033), browser demo, and video still missing |
+| Public GitHub repo accessible to judges | **NOT MET** | Remote is `https://github.com/cbetaXXX/zpoly.git`; docs commit `0a33afc` is pushed, Batch 1/2 changes are uncommitted; commit/push all files and verify public access |
 | Root `README.md` with setup, testing, limitations, attribution | **PARTIAL** | This file covers required sections but team role, commit hash, demo link, and runnable commands remain unresolved |
 | Team names and roles | **PARTIAL** | One member listed; role and any teammates to confirm; no private contact details |
 | One primary challenge selected | **MET** | Challenge IV. Governance & Coordination (confirm with team before form) |
 | Project license | **MET** | GPL-3.0 in `LICENSE` and README |
-| Problem, audience, what works now, main use case | **MET in docs** | Sections 2–3; "what works now" explicitly says docs only |
-| Zcash integration: tools, network, guarantees, trust, privacy | **MET in docs** | Section 3; must be re-verified against implementation |
-| Installation: prerequisites, dependencies, install commands | **NOT MET** | `requirements.txt`, `app/`, etc. missing; commands are target-only |
-| Running: configuration and run commands | **NOT MET** | `app/main.py` and scripts missing; commands are target-only |
-| Testing: commands, expected results, reproduction | **NOT MET** | No `tests/`; expected results are documented but unverified |
+| Problem, audience, what works now, main use case | **MET in docs** | Sections 2–3; "what works now" distinguishes runnable API from missing UI |
+| Zcash integration: tools, network, guarantees, trust, privacy | **MET in docs** | Section 3; memo/address/adapters/ingest implemented and tested; no real lightwalletd or on-chain demo |
+| Installation: prerequisites, dependencies, install commands | **MET** | `pip install -r requirements.txt` verified on Python 3.13.5 |
+| Running: configuration and run commands | **PARTIAL** | API, scripts, and settings run and smoke-tested; `/` and `/admin` are placeholders, UI missing |
+| Testing: commands, expected results, reproduction | **PARTIAL** | 89 offline tests pass incl. API/privacy/concurrency/timing; UI G1/G3 checks and final E2E pending |
 | Limitations: incomplete, known issues, trust, mocked parts | **MET in docs** | Section 9; honest about docs-only state, stub adapter, simulated payouts, privacy tradeoffs |
-| Existing work, third-party code, AI assistance | **MET in docs** | Section 10; no app code reused or generated yet |
+| Existing work, third-party code, AI assistance | **MET in docs** | Section 10; Batch 1/2 code identified as AI-assisted; no third-party code vendored yet |
 | Real vs. simulated transparency | **MET in docs** | Section 4; simulated-only demo, real adapter is a stub, no real payouts |
 | Demo video ≤3 minutes posted in Telegram submission topic | **NOT MET** | Not recorded; link placeholder above |
 | Website form completed and reference saved | **NOT DONE** | Team action at `https://buildz.cash/submit`; requires registration email, KZT phone, full commit hash, Telegram video link; do not put these in README |
 | Secrets/private contact details absent from public repo | **MET so far** | Only dummy dev tokens in `.env.example`; no `.env` present; never commit real secrets |
-| Full final commit hash ready | **PENDING** | Current `HEAD` is `145f2afe69bd5afc44e864c4476df9e6542d32c7`; add the final 40/64-char hash after committing everything |
+| Full final commit hash ready | **PENDING** | Last pushed `HEAD` is `0a33afc26f02d5f7b60f278d8131c559af004d6d`; add the final 40/64-char hash after committing everything |
 
 ### Judging criteria — current honest coverage
 
 | Criterion | Weight | What exists now | Current assessment |
 | --- | --- | --- | --- |
-| Functionality | 30% | No executable app, no tests, no demo; only design docs | **0/5 — blocked until implemented and demonstrated** |
-| Use of Zcash | 25% | Design covers shielded ZEC, encrypted memo, testnet, ZIP-321, `ZcashClient` seam; real adapter is only a planned stub | **Design only — not yet a working Zcash integration** |
-| Usefulness & Creativity | 20% | Clear problem (private parimutuel prediction market) and audience; no working prototype yet | **Concept only — unproven** |
-| Privacy & Security | 15% | Explicit public/admin boundaries, integer accounting, auth, privacy tradeoffs; no code or tests yet | **Partial — documentation only; trust assumptions explicit** |
-| Code Quality & Documentation | 10% | Detailed spec/plan/tasks/constitution/README; application code and tests absent | **Documentation only — no code to review; runnable setup not yet reproducible** |
+| Functionality | 30% | Runnable 8-route API, services, scripts, 89 passing tests; no UI, browser demo, or video | **Partial — working backend, incomplete end-to-end product** |
+| Use of Zcash | 25% | Memo parsing/address validation/adapters/ingest implemented and tested; no real lightwalletd integration, live deposits stubbed; no on-chain transaction demonstrated | **Partial — core boundary built, not yet real testnet** |
+| Usefulness & Creativity | 20% | Clear problem (private parimutuel prediction market) and audience; browser UI/demo not built yet | **Concept only — UI unproven** |
+| Privacy & Security | 15% | Public allowlists, privacy canary tests, log redaction, token gates, fail-closed modes covered by tests/docs; operator trust and own UI-side checks still pending | **Partial — strong tests/docs, trusted operator** |
+| Code Quality & Documentation | 10% | Detailed docs, tested Batch 1/2 modules, API/DB integration tests; UI and full E2E still absent | **Good backend start — not yet reproducible browser demo** |
 
 ## License
 

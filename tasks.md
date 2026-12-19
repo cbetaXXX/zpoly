@@ -42,145 +42,168 @@
   - **Verify**: `Select-String` for old route strings; compare SHA-256 hashes; cross-check the route table against `plan.md`.
   - **Status (2026-12-20)**: Complete — spec sync confirmed after the 2026-12-20 clarification and remediation pass; mirror byte-identical.
 
-- [ ] **T003 — Create project scaffold, pinned dependencies, and ignore rules**
+- [x] **T003 — Create project scaffold, pinned dependencies, and ignore rules**
   - **Files**: `requirements.txt`, `.gitignore`, `app/__init__.py`, `app/services/__init__.py`, `static/`, `scripts/`, `tests/`, `.env.example` (verify existing).
   - **Work**: Create directories and package init files. Add pinned runtime deps (`fastapi`, `uvicorn[standard]`, `aiosqlite`, `pydantic`, `python-dotenv`) and test deps (`pytest`, `httpx`). Add `.gitignore` entries for `.env`, `data/`, `*.db`, `*.db-wal`, `*.db-shm`, `__pycache__/`, `*.pyc`, `.pytest_cache/`, `.venv/`. Keep `.env.example` exactly matching `plan.md` Section 10 (dev tokens, simulated default, testnet, simulator flag, limits).
   - **Acceptance**: `pip install -r requirements.txt` succeeds in a fresh Python 3.11+ environment; all listed modules import; `.gitignore` excludes `.env` and `data/`; `.env.example` parses as dotenv and contains every setting in `plan.md`.
   - **Verify**: `python -c "import fastapi, uvicorn, aiosqlite, pydantic, dotenv, pytest, httpx"`; `git check-ignore -v .env data/zpredict.db` (after creating dummy files or with `--no-index`).
+  - **Status (2026-12-20)**: Complete ? `requirements.txt` pinned, `.gitignore` verified, package init files created, `.env.example` unchanged; dependencies installed/imported in a Python 3.13 virtualenv. `static/` and `scripts/` are created by their later owning tasks (T025, T006, T013).
 
-- [ ] **T004 — Implement constants, Pydantic models, and demo fixtures in `app/models.py`**
+- [x] **T004 — Implement constants, Pydantic models, and demo fixtures in `app/models.py`**
   - **Files**: `app/models.py`.
   - **Work**: Add `ZAT_PER_ZEC = 100_000_000`, `MEMO_MAX_BYTES = 512`, slug regex, limits, `AppError`, and Pydantic v2 models with `extra="forbid"`: `CreateMarketRequest` (slug, question 1–280, description ≤2000, timezone-aware `closes_at`, optional `shielded_address`), `ResolveRequest`, `SimulateBetRequest`, `IngestRequest` (`memo: str`, `confirmations >= 0` default 1), `RecentBet`, `PayoutSummary`, `AdminPayout`. Use strict integers for all zatoshi amounts (reject bool/float/string). Add `DEMO_MARKETS` with three realistic markets: `astana-minus20-jan-2027` ("Will Astana record -20°C or colder before 31 January 2027?", closes `2027-01-31T18:59:59Z`), `kz-rate-cut-q1-2027` ("Will the National Bank of Kazakhstan cut its base rate by 31 March 2027?", closes `2027-03-31T18:59:59Z`), and `zec-above-100-2026` ("Will ZEC trade above $100 on 31 December 2026?", closes `2026-12-31T23:59:59Z`), each with a one-sentence resolution description and no `shielded_address`. Add `DEMO_FIXTURE_BETS` (YES 50M/A, YES 75M/B, YES 25M/A, NO 40M/C, NO 20M/D) for scripts and tests.
   - **Acceptance**: importing `app.models` succeeds; `len(DEMO_MARKETS) == 3` with unique valid slugs; all closes are timezone-aware UTC in the future relative to 2026-12-20; strict amount validators reject `true`, `1.0`, `"1"`, `0`, `-1`; extra JSON keys are rejected; `closes_at` without timezone is rejected.
   - **Verify**: run a short `python -c` assertion snippet importing the models and checking validation failures.
+  - **Status (2026-12-20)**: Complete ? constants, `AppError`, all listed Pydantic v2 models, strict `MemoPayload`, 3 `DEMO_MARKETS`, and 5 `DEMO_FIXTURE_BETS` implemented; validation snippet passed.
 
-- [ ] **T005 — Implement `app/db.py`: aiosqlite init, migration runner, DDL, and guards**
+- [x] **T005 — Implement `app/db.py`: aiosqlite init, migration runner, DDL, and guards**
   - **Files**: `app/db.py`.
   - **Work**: Implement `connect(db_path)` (`isolation_level=None`, `aiosqlite.Row`, `foreign_keys=ON`, `busy_timeout=5000`), `MIGRATIONS = [(1, DDL)]` with the exact `markets`, `bets`, `payouts` schema, indexes, and triggers from `plan.md` Section 2; `init_db(db_path)` creates parent dirs, enables WAL, applies pending migrations inside transactions using `PRAGMA user_version`, and is idempotent; `write_tx(conn)` does `BEGIN IMMEDIATE`/commit/rollback; `check_mode_consistency(conn, mode)` raises on any market whose `mode` differs. Keep `bets.txid UNIQUE`, `payout_addr`/`txid`/`entitlement_zats` columns, `UNIQUE (market_id, payout_addr)` on `payouts`, and all five triggers.
   - **Acceptance**: a fresh temp DB migrates to `user_version = 1`; running `init_db` twice is a no-op; all three tables, all four indexes, and all five triggers exist; duplicate `txid`, wrong `source`, bet insertion into a non-open market, payout insert with wrong mode, and any update to a resolved market are rejected by SQLite; `check_mode_consistency` raises for a mismatch.
   - **Verify**: inline async Python script using a temp file: run `init_db` twice, query `sqlite_master`, exercise each rejection, and assert `PRAGMA user_version` equals 1.
+  - **Status (2026-12-20)**: Complete ? aiosqlite connect/init, migration runner (`user_version=1`), DDL, 4 indexes, 5 triggers, `write_tx`, and `check_mode_consistency` verified on a temp DB.
 
-- [ ] **T006 — Implement `scripts/seed.py` for the three demo markets**
+- [x] **T006 — Implement `scripts/seed.py` for the three demo markets**
   - **Files**: `scripts/seed.py`.
   - **Work**: Implement a stdlib-only (`urllib.request`, `json`) HTTP client; add repo root to `sys.path` and import `DEMO_MARKETS` from `app.models`; parse `--base-url` (default `http://127.0.0.1:8000`); read `ADMIN_TOKEN` from env (default dev token); POST each market to `/api/markets` with `X-Admin-Token`; treat `201` and `409 MARKET_EXISTS` as success; print one line per market and a final summary; exit non-zero with a clear message on connection failure, `401`, `422`, or other errors. Must not import `sqlite3` or `aiosqlite`.
   - **Acceptance**: `python -m py_compile scripts/seed.py` passes; `python scripts/seed.py --help` documents `--base-url`; no SQLite imports; the market list is the three `DEMO_MARKETS` entries. Live run is verified in T024.
   - **Verify**: `python -m py_compile scripts/seed.py`; `python scripts/seed.py --help`; `Select-String -Path scripts/seed.py -Pattern 'sqlite'` returns nothing.
+  - **Status (2026-12-20)**: Complete - `scripts/seed.py` implemented (CLI `--base-url`, `ADMIN_TOKEN` env) and verified live twice against uvicorn; 0 created / 3 existed on both runs.
 
 ---
 
 ## Phase 2 — Core Logic & Zcash Adapter
 
-- [ ] **T007 — Implement memo parser/builder and shielded-address validation in `app/zcash_client.py`**
+- [x] **T007 — Implement memo parser/builder and shielded-address validation in `app/zcash_client.py`**
   - **Files**: `app/zcash_client.py`.
   - **Work**: Define `MemoPayload` as a **strict Pydantic v2 model** (`ConfigDict(extra="forbid", strict=True)`; `market_id: StrictStr`, `side: Literal["YES","NO"]`, `payout_addr: StrictStr`), `ObservedDeposit`, `MemoError(code, message)`, `ZcashBackendUnavailable`, and the `ZcashClient` abstract interface (`parse_memo`, `build_memo`, `validate_shielded_address`, `get_market_address`, `observe_deposits`). Implement shared `parse_memo(memo: str | bytes) -> MemoPayload` that validates JSON structure and passes the parsed object through `MemoPayload.model_validate`, enforcing: UTF-8, ≤512 bytes, valid JSON with no trailing data, object with exactly `{market_id, side, payout_addr}`, string values, non-empty `market_id`/`payout_addr`, `side` exactly `"YES"` or `"NO"`, and valid testnet unified address (`utest1...`; transparent and wrong-network rejected). Implement `build_memo` as compact canonical JSON with keys in order (`separators=(",", ":")`, `ensure_ascii=False`) and a pure-Python Bech32m decoder for HRP `utest` (and optional `u` if network mainnet) with a length cap; shared error messages are static and never echo input. Never log or include memo/payout address in error text.
-  - **Acceptance**: the 208-byte valid example from `spec.md` parses; malformed JSON, trailing garbage, >512 bytes, extra/missing/duplicate keys, non-string values, lowercase side, empty `market_id`, and empty/transparent/wrong-network `payout_addr` raise the matching `MemoError` code with no input echoed; canonical `build_memo` round-trips through `parse_memo`; validation rejects surrounding whitespace.
+  - **Acceptance**: the 209-byte valid example from `spec.md` parses; malformed JSON, trailing garbage, >512 bytes, extra/missing/duplicate keys, non-string values, lowercase side, empty `market_id`, and empty/transparent/wrong-network `payout_addr` raise the matching `MemoError` code with no input echoed; canonical `build_memo` round-trips through `parse_memo`; validation rejects surrounding whitespace.
   - **Verify**: inline Python assertions covering all listed cases plus a valid fixture testnet address.
+  - **Status (2026-12-20)**: Complete ? strict `MemoPayload` parser/builder and Bech32m+HRP validation implemented; `spec.md` example corrected to a 209-byte valid testnet unified address from Zcash test vectors; tests pass.
 
-- [ ] **T008 — Implement `MockZcashClient`, fail-closed `RealZcashClient`, fixtures, and factory**
+- [x] **T008 — Implement `MockZcashClient`, fail-closed `RealZcashClient`, fixtures, and factory**
   - **Files**: `app/zcash_client.py`.
   - **Work**: Add four distinct valid testnet fixture payout addresses (labels A–D) plus deterministic fixture market addresses that pass `validate_shielded_address`; implement `MockZcashClient(network)` with `get_market_address(market_id)` (deterministic from fixtures, no randomness per call), `create_simulated_deposit(market_id, side, amount_zats, payout_addr, min_confirmations)` that builds canonical memo, calls `parse_memo`, and returns `ObservedDeposit(txid=f"sim-{uuid4().hex}", ...)`, and `observe_deposits()` returning `[]`. Implement `RealZcashClient` as a fail-closed stub: `observe_deposits()` raises `ZcashBackendUnavailable`, `get_market_address()` reads an optional configured mapping or raises, `backend_status` is `"not_implemented"` when no `LIGHTWALLETD_URL` else `"unavailable"`; it never fabricates deposits and makes no network calls. Add `build_zcash_client(mode, network, ...)` returning Mock for `simulated` and Real for `real`.
   - **Acceptance**: all fixture addresses validate; mock deposit memo parses to the same market/side/payout and `txid` starts `sim-`; two mock deposits produce different txids; Real adapter `observe_deposits()` always raises and returns no deposits; no `urllib`/`httpx`/`requests` calls in either adapter; factory switches by mode.
   - **Verify**: inline Python assertions for fixture validation, memo round-trip, unique txids, and Real stub failure.
+  - **Status (2026-12-20)**: Complete ? `MockZcashClient`, fail-closed `RealZcashClient`, valid testnet fixture addresses A?D/markets, and factory implemented; tests pass.
 
-- [ ] **T009 — Implement pure payout math and public display math in `app/services/pool.py`**
+- [x] **T009 — Implement pure payout math and public display math in `app/services/pool.py`**
   - **Files**: `app/services/pool.py`.
   - **Work**: Add `PayoutPlan` dataclass and pure `compute_payout_plan(market_row, bet_rows, outcome, mode)` exactly per `plan.md` Section 5: integer floor per winning bet, losing bets `0`, `VOID` + full refunds when `winning_pool == 0` (including empty market), jobs aggregated by `payout_addr` with zero totals dropped and sorted by address, `rounding_dust_zats = total_pool - sum(entitlements)`, `fee_bps = 0`, `distribution_mode = "simulated"` or `"pending_real"`. Add UTC time helpers (`utc_now_iso`, `parse_iso`) and `public_market(row, now)` returning exactly the FR-005 fields, with `accepting_bets = status == "OPEN" and closes_at > now`, display-only probabilities/multipliers via `Decimal` (`0.0`/`None` for empty pools). No floats in entitlement/job/dust math.
   - **Acceptance**: fixture YES → A `105000000`, B `105000000`, dust `0`; fixture NO → C `140000000`, D `70000000`, dust `0`; rounding example → A `266666666`, B `133333333`, C `0`, dust `1`; empty market → `VOID`, no jobs, dust `0`; one-sided bets on declared losing side → `VOID` refunds, dust `0`; single winning bet → full pool; zero pools → probabilities `0.0`, multipliers `None`; 0.30/0.10 ZEC example → `75.0`/`25.0`, `1.33`/`4.0`.
   - **Verify**: inline Python assertions on `compute_payout_plan` and `public_market` with dict rows.
+  - **Status (2026-12-20)**: Complete ? `PayoutPlan`, `compute_payout_plan` (floor per bet, VOID/zero-bet side, dust, job aggregation), `public_market`, and time helpers implemented; covered by `tests/test_pool_math.py`.
 
-- [ ] **T010 — Implement market read, create, and seed services in `app/services/pool.py`**
+- [x] **T010 — Implement market read, create, and seed services in `app/services/pool.py`**
   - **Files**: `app/services/pool.py`.
   - **Work**: Implement async `list_markets(conn, mode, now)`, `get_market_detail(conn, market_id, now, recent_limit)` (recent bets ordered `created_at DESC, id DESC`, selecting only `side, amount_zats, created_at`, mapped to `side`, `amount_zatoshi`, `created_at`), `create_market(conn, req, mode, client, now, ignore_existing=False)` (slug/length/future-UTC close validation, address validation, optional `client.get_market_address` fallback, duplicate `409 MARKET_EXISTS` unless ignored, inserts OPEN market with zero pools and `fee_bps=0`), and `seed_demo_markets(conn, mode, client, now)` inserting all three `DEMO_MARKETS` idempotently without touching existing pools. Use `AppError` codes `MARKET_NOT_FOUND`, `MARKET_EXISTS`, `INVALID_REQUEST`.
   - **Acceptance**: temp DB seeding twice yields exactly three markets, all OPEN, pools `0/0`, mode `simulated`, each with a valid testnet `shielded_address`; duplicate create returns 409; past `closes_at` or invalid address returns 422/`INVALID_REQUEST`; detail returns only the three recent-bet keys and respects the limit/order; `list_markets` never selects from `bets` or `payouts`.
   - **Verify**: inline async script with temp DB: seed twice, assert count/fields/pools, create duplicate, add >limit bets directly then check detail order/keys.
+  - **Status (2026-12-20)**: Complete - implemented in `app/services/markets.py` (Batch 2 module split): list, detail with capped `recent_bets` allowlist, admin create, idempotent 3-market seed.
 
-- [ ] **T011 — Implement atomic deposit ingestion in `app/services/pool.py`**
+- [x] **T011 — Implement atomic deposit ingestion in `app/services/pool.py`**
   - **Files**: `app/services/pool.py`.
   - **Work**: Implement `IngestResult(accepted, duplicate, pending, market)` and async `ingest_bet(conn, *, txid, market_id, side, amount_zats, payout_addr, source, mode, now)` per `plan.md` Section 3.4: validate args and `source == ("simulated" if mode == "simulated" else "live")`; enter `write_tx`; fetch market (`404 MARKET_NOT_FOUND`), reject non-OPEN or `closes_at <= now` (`409 MARKET_NOT_ACCEPTING_BETS`) and mode mismatch (`409 MARKET_MODE_MISMATCH`); pre-check `txid` and return duplicate without writes; insert bet and increment the correct pool column with `WHERE id=? AND status='OPEN'` and rowcount check; commit; map duplicate/trigger IntegrityErrors to idempotent duplicate or safe 409/422. Response data never includes `payout_addr` or `txid`.
   - **Acceptance**: valid YES deposit increments only YES pool and inserts one bet; duplicate `txid` returns `duplicate=True` and leaves pools/bet count unchanged; unknown market 404; closed, past-close, and resolved markets 409; source mismatch 409; two concurrent distinct deposits both appear exactly once (totals equal sum); no partial update if the insert fails.
   - **Verify**: inline async script with temp DB and `asyncio.gather` for concurrency; assert pool sums and duplicate behavior.
+  - **Status (2026-12-20)**: Complete - implemented in `app/services/ingest.py`: idempotent `txid`, 202 pending/no-write below `MIN_CONFIRMATIONS`, mode checks, shared `ingest_bet`/`ingest_request`/`ingest_simulated_bet`.
 
-- [ ] **T012 — Implement resolution, summaries, and admin payout queue in `app/services/pool.py`**
+- [x] **T012 — Implement resolution, summaries, and admin payout queue in `app/services/pool.py`**
   - **Files**: `app/services/pool.py`.
   - **Work**: Implement `resolve_market(conn, market_id, outcome, mode, now)` in one `write_tx`: fetch market (404), require OPEN (409 `MARKET_ALREADY_RESOLVED`), fetch bets, call `compute_payout_plan`, update every bet's `entitlement_zats`, insert `payouts` rows sorted by `payout_addr` (simulated → `SIMULATED_PAID`, `payout_txid="sim-payout-<market_id>-<uuid4hex>"`, `settled_at=now`; real → `PENDING`, both null), update the market **last** with status/outcome/rounding dust/distribution mode/resolved_at and `WHERE id=? AND status='OPEN'` rowcount check; commit and return `{"market", "payout_summary"}`. Implement `payout_summary(conn, market_row)` (8 fields, `COALESCE` for zero rows), `get_public_payout_summary(conn, market_id)`, and `get_admin_payout_queue(conn, market_id)` (409 `MARKET_NOT_RESOLVED` while OPEN; queue fields per plan). No real payout broadcast.
   - **Acceptance**: fixture resolved YES → 2 payout rows A `105000000`/B `105000000`, both `SIMULATED_PAID`, summary `payout_job_count=2`, `distributed_tx_count=2`, `pending_job_count=0`, `total_entitled_zatoshi=total_distributed_zatoshi=210000000`, dust `0`; rounding example dust `1`; VOID and empty-market cases correct; second resolve 409 with no new rows/changes; real-mode resolve → rows `PENDING`, distributed count/total `0`, pending count = job count; public summary while OPEN returns `payout_summary=None`; admin queue includes `payout_addr`/synthetic txid while summary does not.
   - **Verify**: inline async script with temp DB covering fixture, replay, rounding, VOID, and real-mode assertions.
+  - **Status (2026-12-20)**: Complete - implemented in `app/services/resolve.py`: atomic one-time resolve, VOID refunds, integer payout rows (simulated vs pending real), public summary (`null` while OPEN), token-gated admin queue.
 
-- [ ] **T013 — Implement `scripts/simulate_bet.py` demo fixture client**
+- [x] **T013 — Implement `scripts/simulate_bet.py` demo fixture client**
   - **Files**: `scripts/simulate_bet.py`.
   - **Work**: Add repo root to `sys.path`; import `DEMO_FIXTURE_BETS` from `app.models` and fixture payout addresses A–D from `app.zcash_client`; args `--base-url` (default localhost) and optional `--market-id` (if omitted, pick first market from `GET /api/markets` with `status=="OPEN"` and `accepting_bets`). Send the five calls in order to `POST /api/dev/simulate-bet` (`market_id`, `side`, `amount_zatoshi`, `payout_addr`); print each result line and final market pools; abort non-zero on any non-200 or missing market; never import SQLite or echo payout addresses. Stdlib only.
   - **Acceptance**: `python -m py_compile scripts/simulate_bet.py` passes; `--help` documents `--base-url` and `--market-id`; fixture data comes from shared constants; no SQLite imports. Live run verified in T024.
   - **Verify**: `py_compile`; `--help`; grep for `sqlite` (none).
+  - **Status (2026-12-20)**: Complete - `scripts/simulate_bet.py` implemented (CLI `--base-url`, `--market-id`) and verified live: five fixture deposits produce YES 150000000 / NO 60000000.
 
 ---
 
 ## Phase 3 — FastAPI Endpoints & Tests
 
-- [ ] **T014 — Build `app/main.py` skeleton: settings, lifespan, DB dependency, error handlers, static shell**
+- [x] **T014 — Build `app/main.py` skeleton: settings, lifespan, DB dependency, error handlers, static shell**
   - **Files**: `app/main.py`, `static/index.html` (temporary minimal placeholder).
   - **Work**: Implement `Settings` (frozen dataclass, `load_dotenv()` first) with fields/defaults from `plan.md` Section 3.1; validate mode (`simulated|real`), network (`testnet` only), real-mode non-default `ADMIN_TOKEN`/`INGEST_TOKEN`, effective `simulator_enabled = enable_simulator and mode=="simulated"`. Implement `create_app(settings=None)` with lifespan: `init_db`, `check_mode_consistency`, build `ZcashClient`, idempotent seed when `SEED_DEMO_MARKETS`; per-request aiosqlite connection dependency; `app.state.settings/client`. Add exception handlers: `AppError` → status + `{"error":{"code","message"}}`; `RequestValidationError` → 422 generic `INVALID_REQUEST` (never echo input); unexpected exception → 500 generic `INTERNAL_ERROR`. Add request logging with method/path/status/duration only, no bodies/headers. Mount `/static`, serve placeholder `/` and `/admin` via `FileResponse` with `Cache-Control: no-cache`; module-level `app = create_app()`. Create temporary `static/index.html` placeholder ("Z-Predict UI coming in Phase 4", no secrets).
   - **Acceptance**: `uvicorn app.main:app` starts against a temp `DATABASE_PATH` and seeds three markets; `GET /` and `GET /admin` return 200 HTML; simulated defaults work with no `.env`; real mode with default/missing tokens or `ZEC_NETWORK=mainnet` fails startup with a clear error; invalid JSON/validation errors return the safe generic shape without echoing inputs.
   - **Verify**: TestClient snippet or `uvicorn` + `curl`; grep logs for no request bodies; startup failure checks with env overrides.
+  - **Status (2026-12-20)**: Complete - `Settings` lives in `app/config.py`; `app/main.py` implements lifespan/init/seed, DB dependency, safe error handlers, request logging, and placeholder `/` + `/admin` HTML. Full `static/` UI intentionally deferred to Batch 3 per user instruction.
 
-- [ ] **T015 — Add auth dependencies and admin market creation `POST /api/markets`**
+- [x] **T015 — Add auth dependencies and admin market creation `POST /api/markets`**
   - **Files**: `app/main.py`.
   - **Work**: Implement `require_admin` accepting `X-Admin-Token` (or alias header `ADMIN_TOKEN`) compared with `hmac.compare_digest` to `settings.admin_token`, raising `401 UNAUTHORIZED`; implement `require_ingest` similarly with `X-Ingest-Token`/`INGEST_TOKEN`. Add `POST /api/markets` (admin) calling `create_market` with current mode/client/now, returning `201 {"market": PublicMarket}`; map duplicate to 409, validation/provisioning errors to 422 safe codes. Ensure the route is declared on the same app and `/api/markets` GET remains public.
   - **Acceptance**: `POST /api/markets` without token or with wrong token → `401 UNAUTHORIZED`; valid admin request → `201` with public market fields and zero pools; duplicate id → `409 MARKET_EXISTS`; past close, bad slug, bad address, extra field → `422 INVALID_REQUEST` without echoing input; new market mode equals current `ZEC_MODE`.
   - **Verify**: TestClient/curl: create a market, duplicate it, unauthorized case, and invalid payload; inspect JSON error body.
+  - **Status (2026-12-20)**: Complete - admin/ingest header auth (`X-Admin-Token`/`ADMIN_TOKEN`, `X-Ingest-Token`/`INGEST_TOKEN`, constant-time compare) and `POST /api/markets` implemented and tested.
 
-- [ ] **T016 — Add public read endpoints `GET /api/markets` and `GET /api/markets/{market_id}`**
+- [x] **T016 — Add public read endpoints `GET /api/markets` and `GET /api/markets/{market_id}`**
   - **Files**: `app/main.py`.
   - **Work**: Implement list response `{"mode","simulator_enabled","server_time","markets":[PublicMarket]}` and detail response `{"mode","simulator_enabled","server_time","market":PublicMarket,"recent_bets":[RecentBet]}` using `list_markets` / `get_market_detail`; enforce `RECENT_BETS_LIMIT`; return `404 MARKET_NOT_FOUND` for unknown id; set `Cache-Control: no-store` on API responses. No query params accept addresses or txids.
   - **Acceptance**: list returns all three seeded markets with exact `PublicMarket` fields; detail includes `recent_bets` with only `{side, amount_zatoshi, created_at}` and caps at 10 newest first; unknown id 404; no `payout_addr`, `txid`, `memo`, `source`, payout summaries, or bet ids in either response; empty-pool market shows `0.0` probabilities and `null` multipliers.
   - **Verify**: TestClient/curl after seeding; inspect raw JSON keys for list/detail/404.
+  - **Status (2026-12-20)**: Complete - public list/detail routes and exact allowlists implemented; `recent_bets` cap/order/fields verified; 404 safe shape verified.
 
-- [ ] **T017 — Add resolve, public payout summary, and admin payout queue routes**
+- [x] **T017 — Add resolve, public payout summary, and admin payout queue routes**
   - **Files**: `app/main.py`.
   - **Work**: Implement `POST /api/markets/{market_id}/resolve` (admin) with `ResolveRequest`, calling `resolve_market`, returning `200 {"market","payout_summary"}`, errors `401/404/409 MARKET_ALREADY_RESOLVED/422`. Implement `GET /api/markets/{market_id}/payouts/summary` (public) returning `{market_id, status, outcome, payout_summary}` (null while OPEN; 404 unknown). Implement `GET /api/admin/markets/{market_id}/payouts` (admin): 404 unknown, 409 `MARKET_NOT_RESOLVED` while OPEN, otherwise `{market_id, status, outcome, distribution_mode, backend_status, payout_summary, payouts:[AdminPayout]}`; `backend_status` is `ok` in simulated mode, Real adapter's status in real mode.
   - **Acceptance**: resolve without token 401; valid fixture resolve YES returns 200 with `RESOLVED`/`YES` and summary 2/2/0/210M/210M/0; replay returns 409 with no state change; invalid outcome 422; public summary hides addresses/txids; public summary for OPEN returns 200 with null summary; admin queue rejects missing/wrong token, returns 409 for OPEN, and returns both payout rows with `payout_addr` and synthetic `payout_txid` after resolve.
   - **Verify**: TestClient/curl run on fixture market; verify raw JSON keys/values and replay 409.
+  - **Status (2026-12-20)**: Complete - resolve, public payout summary, and admin payout queue routes implemented; auth/409 replay/rounding/VOID/real-mode pending covered by tests.
 
-- [ ] **T018 — Add `POST /api/dev/simulate-bet` and `POST /api/zcash/ingest`**
+- [x] **T018 — Add `POST /api/dev/simulate-bet` and `POST /api/zcash/ingest`**
   - **Files**: `app/main.py`.
   - **Work**: Simulate route: require `settings.enable_simulator_effective and settings.zec_mode == "simulated"` else `404 SIMULATOR_UNAVAILABLE`; validate `SimulateBetRequest`; call `MockZcashClient.create_simulated_deposit`, then shared `ingest_bet` with `source="simulated"`; return `200 {"accepted":true,"market":PublicMarket}`. Ingest route: `require_ingest`; validate `IngestRequest`; call `client.parse_memo(body.memo)` (`MemoError` → 422 safe code); if `confirmations < MIN_CONFIRMATIONS` return `202 {"accepted":false,"duplicate":false,"pending":true,"market":null}` without writing; set `source = "live" if mode=="real" else "simulated"`; call `ingest_bet`; return `200 {"accepted":true,"duplicate":bool,"pending":false,"market":PublicMarket}`. Never echo memo, payout address, or txid.
   - **Acceptance**: simulator disabled via `ENABLE_SIMULATOR=false` or real mode → 404; valid simulate updates the pool and response has no `payout_addr`/txid; invalid side/address/amount → 422; unknown market 404; closed/resolved 409. Ingest: missing/wrong token 401; malformed memo 422 without echoing canary; low confirmations 202 and pools unchanged; valid 200; duplicate txid returns `duplicate=true` and pools unchanged; mode/source mismatch 409.
   - **Verify**: TestClient/curl for both routes, checking status codes and raw response bodies for canary absence.
+  - **Status (2026-12-20)**: Complete - `POST /api/dev/simulate-bet` (flag/mode gated) and `POST /api/zcash/ingest` (dedicated token, 202 pending, duplicate idempotent) implemented and tested.
 
-- [ ] **T019 — Add test fixtures and memo/address unit tests**
+- [x] **T019 — Add test fixtures and memo/address unit tests**
   - **Files**: `tests/conftest.py`, `tests/test_zcash_client.py`.
   - **Work**: In `conftest.py` add fixtures for temp `DATABASE_PATH`, `Settings` (simulated defaults, `seed_demo_markets=False` by default, configurable `enable_simulator`/mode), app/TestClient factory, and helpers to create a market and post simulated bets. In `test_zcash_client.py` cover memo parse/build success and every failure class (malformed, trailing data, >512 bytes, missing/extra/duplicate keys, wrong types, empty fields, lowercase side, transparent/wrong-network address), canonical memo round-trip, error messages not containing inputs, fixture address validation, and mock/real adapter behavior.
   - **Acceptance**: `pytest -q tests/test_zcash_client.py` passes offline; every failure asserts both error code and absence of the canary input in `str(exc)`; Real stub raises; Mock txids unique.
   - **Verify**: `pytest -q tests/test_zcash_client.py`.
+  - **Status (2026-12-20)**: Complete for Batch 1 ? `tests/test_zcash_client.py` memo/address/adapter tests pass; `tests/conftest.py` adds the repo-root fixture. Temp-DB/Settings/TestClient fixtures were added to `tests/conftest.py` in Batch 2 (T021/T022).
 
-- [ ] **T020 — Add payout math and resolution unit/integration tests**
+- [x] **T020 — Add payout math and resolution unit/integration tests**
   - **Files**: `tests/test_pool_math.py`.
   - **Work**: Cover pure `compute_payout_plan`: fixture YES/NO, rounding example, single winner, same-address multiple winning bets (sum of floors), winning+losing bets on one address, zero-bet side → VOID refunds, empty market → VOID/no jobs, fee 0, dust identity `sum(entitlements)+dust == total_pool`. Add DB integration tests: entitlements persisted on all bets; payout row amounts/statuses for simulated and real modes; idempotent replay 409 with unchanged rows; concurrent deposits/resolve with `asyncio.gather` and separate connections (totals consistent, no orphan entitlement); legacy check that resolved markets cannot be updated (trigger).
   - **Acceptance**: all tests pass offline; fixture totals/rows/statuses exactly match T012 acceptance; concurrency test never yields a resolved market with an unentitled accepted bet or pool drift; a local timed check resolves a market with 100 accepted bets in under 1 second and records the measured duration for T036 (G1).
   - **Verify**: `pytest -q tests/test_pool_math.py`; run the timed 100-bet resolve check once and record seconds.
+  - **Status (2026-12-20)**: Complete - pure math tests plus DB integration, replay, rounding, VOID, real-mode pending, concurrent deposits/duplicate txid, deposit-vs-resolve race, and timed 100-bet resolution (measured 0.019 s, limit < 1.0 s) all pass.
+  - **Status (2026-12-20)**: OPEN ? pure payout/display math tests are already present in `tests/test_pool_math.py`; DB integration, resolution/concurrency, and timed 100-bet resolve checks remain pending T010?T012/T020.
 
-- [ ] **T021 — Add API tests for public, admin, resolve, and payout routes**
+- [x] **T021 — Add API tests for public, admin, resolve, and payout routes**
   - **Files**: `tests/test_api.py`.
   - **Work**: Cover `GET /api/markets` and detail shapes/filters data, all three seeded market fixtures when seeding enabled, `POST /api/markets` auth/201/409/422, resolve auth/outcomes/replay/errors, public payout summary for OPEN and RESOLVED/VOID, admin payout queue token gating and contents, and real-mode resolve leaving jobs `PENDING` with zero distributed totals. Assert exact public field allowlists and absence of `payout_addr`/txid in public and resolve responses.
   - **Acceptance**: `pytest -q tests/test_api.py` passes offline; no test requires a live server or network.
   - **Verify**: `pytest -q tests/test_api.py`.
+  - **Status (2026-12-20)**: Complete - `tests/test_api.py` covers seeded public reads, allowlists, admin create auth/validation/duplicate, resolve auth/outcomes/replay, public summary, admin queue contents.
 
-- [ ] **T022 — Add API tests for simulate, ingest, auth headers, and error redaction**
+- [x] **T022 — Add API tests for simulate, ingest, auth headers, and error redaction**
   - **Files**: `tests/test_api.py`.
   - **Work**: Cover simulator gate off/real-mode 404, valid simulate response/pool increment, invalid requests 422/404/409; ingest token auth and alias headers; `parse_memo` failure 422 without echo; confirmations 202 no write; valid ingest accepted; duplicate txid idempotent; source mapping in simulated vs real mode (via settings override); startup mode-consistency error; admin/ingest alias headers; Pydantic validation handler not echoing a canary payout address or memo.
   - **Acceptance**: `pytest -q tests/test_api.py` passes offline; canary input never appears in any 4xx/5xx response body; duplicate ingest leaves pools unchanged; 202 leaves DB empty.
   - **Verify**: `pytest -q tests/test_api.py`.
+  - **Status (2026-12-20)**: Complete - `tests/test_api.py` covers simulator gate disabled/real mode, simulate validation, ingest auth/pending/duplicate/invalid memos, startup mode consistency, settings validation, and error redaction.
 
-- [ ] **T023 — Add public-surface privacy and log-redaction tests**
+- [x] **T023 — Add public-surface privacy and log-redaction tests**
   - **Files**: `tests/test_privacy.py`.
   - **Work**: Using canary `payout_addr`, `txid`, and memo, run the full simulated flow and assert absence of canaries in `GET /api/markets`, `GET /api/markets/{id}`, public payout summary, simulate response, resolve response, and 422 error bodies. Assert `recent_bets` keys exactly `{"side","amount_zatoshi","created_at"}`; public payout summary keys exactly the eight FR-024 fields; `GET /admin` and `/static/*` contain no admin/ingest tokens; admin queue exposes addresses/txids only with valid admin token; captured logs from invalid requests contain no canary strings.
   - **Acceptance**: `pytest -q tests/test_privacy.py` passes offline; public allowlists are enforced by key-set equality, not substring checks only.
   - **Verify**: `pytest -q tests/test_privacy.py`.
+  - **Status (2026-12-20)**: Complete - `tests/test_privacy.py` covers payout-address/txid/memo canary absence across public surfaces, exact recent_bets/summary allowlists, token-gated admin queue, placeholder HTML hygiene, and log redaction.
 
-- [ ] **T024 — Run Phase 3 API smoke: uvicorn + seed + simulator script + resolve**
+- [x] **T024 — Run Phase 3 API smoke: uvicorn + seed + simulator script + resolve**
   - **Files**: none (verification task; clean up `data/` after).
   - **Work**: Start `uvicorn app.main:app` on `127.0.0.1:8000` with a clean `DATABASE_PATH`; run `python scripts/seed.py` twice and confirm three markets; run `python scripts/simulate_bet.py --market-id zec-above-100-2026`; verify public detail pools `150000000`/`60000000`, probabilities `71.43`/`28.57`, multipliers `1.4`/`3.5`; resolve YES using `X-Admin-Token`; verify summary 2 jobs/2 simulated tx/210000000 distributed/0 pending/0 dust and admin queue two payout rows; replay resolve and see 409; grep public responses for payout address canary (none); stop server and delete the temp DB.
   - **Acceptance**: every API step returns the specified status and exact numbers; scripts work unmodified; `scripts/seed.py` is idempotent (second run does not duplicate the 3 markets); no sensitive data in public output. **Checkpoint: runnable API demo ready.**
   - **Verify**: commands in terminal with `curl`/PowerShell `Invoke-RestMethod`; record observed outputs.
+  - **Status (2026-12-20)**: Complete - live uvicorn API smoke passed: seed twice (idempotent), simulate fixture, pools 150000000/60000000, resolve YES summary 2 jobs/210000000 distributed/0 dust, replay 409, admin queue token-gated, public privacy grep clean.
 
 ---
 
