@@ -187,13 +187,20 @@
     if (!summary || summary.error) return '';
     const jobs = summary.payout_job_count;
     const dust = summary.rounding_dust_zatoshi;
+    const plural = jobs === 1 ? '' : 's';
     if (summary.distribution_mode === 'simulated') {
-      return jobs + ' payout job' + (jobs === 1 ? '' : 's') + ' · ' + summary.distributed_tx_count +
+      return jobs + ' payout job' + plural + ' · ' + summary.distributed_tx_count +
         ' simulated tx · ' + formatZec(summary.total_distributed_zatoshi) + ' ZEC distributed (simulated) · ' +
         summary.pending_job_count + ' pending · dust ' + dust + ' zats';
     }
-    return jobs + ' payout job' + (jobs === 1 ? '' : 's') + ' · ' + summary.distributed_tx_count +
-      ' distributed · ' + summary.pending_job_count + ' pending — real disbursement not implemented · dust ' + dust + ' zats';
+    const sent = summary.distributed_tx_count;
+    if (sent > 0 || summary.pending_job_count === 0) {
+      return jobs + ' payout job' + plural + ' · ' + sent + ' testnet tx · ' +
+        formatZec(summary.total_distributed_zatoshi) + ' ZEC distributed (testnet) · ' +
+        summary.pending_job_count + ' pending · dust ' + dust + ' zats';
+    }
+    return jobs + ' payout job' + plural + ' · ' + sent +
+      ' distributed · ' + summary.pending_job_count + ' pending — awaiting testnet payout · dust ' + dust + ' zats';
   }
 
   // ---------------------------------------------------------------------------
@@ -373,8 +380,9 @@
     }
   }
 
-  async function ensureSummary(marketId) {
-    if (state.summaries.has(marketId) || state.summaryLoading.has(marketId)) return;
+  async function ensureSummary(marketId, force) {
+    if (state.summaryLoading.has(marketId)) return;
+    if (state.summaries.has(marketId) && !force) return;
     state.summaryLoading.add(marketId);
     try {
       const data = await apiFetch('/api/markets/' + encodeURIComponent(marketId) + '/payouts/summary');
@@ -531,7 +539,11 @@
     renderAdminMarkets();
     populateQuickMarkets();
     state.markets.forEach(function (market) {
-      if (market.status !== 'OPEN') ensureSummary(market.id);
+      if (market.status !== 'OPEN') {
+        const cached = state.summaries.get(market.id);
+        const pendingPayouts = Boolean(cached && typeof cached === 'object' && Number(cached.pending_job_count) > 0);
+        ensureSummary(market.id, pendingPayouts);
+      }
     });
     if (!state.initialRenderRecorded) {
       state.initialRenderRecorded = true;

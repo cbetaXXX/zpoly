@@ -21,7 +21,7 @@ DEFAULT_RECENT_BETS_LIMIT = 10
 
 Side = Literal["YES", "NO"]
 MarketStatus = Literal["OPEN", "RESOLVED", "VOID"]
-PayoutStatus = Literal["PENDING", "SIMULATED_PAID"]
+PayoutStatus = Literal["PENDING", "SIMULATED_PAID", "PAID"]
 DistributionMode = Literal["simulated", "pending_real"]
 
 

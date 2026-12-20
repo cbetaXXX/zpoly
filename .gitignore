@@ -17,3 +17,7 @@ __pycache__/
 .venv/
 .coverage
 htmlcov/
+
+# Local testnet wallet tooling, binaries, and wallet data (never commit keys/seeds)
+tools/
+wallet-data/

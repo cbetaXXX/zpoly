@@ -38,10 +38,10 @@ async def payout_summary(
         """
         SELECT
             COUNT(*) AS payout_job_count,
-            COALESCE(SUM(CASE WHEN status = 'SIMULATED_PAID' THEN 1 ELSE 0 END), 0) AS distributed_tx_count,
+            COALESCE(SUM(CASE WHEN status IN ('SIMULATED_PAID', 'PAID') THEN 1 ELSE 0 END), 0) AS distributed_tx_count,
             COALESCE(SUM(CASE WHEN status = 'PENDING' THEN 1 ELSE 0 END), 0) AS pending_job_count,
             COALESCE(SUM(amount_zats), 0) AS total_entitled_zats,
-            COALESCE(SUM(CASE WHEN status = 'SIMULATED_PAID' THEN amount_zats ELSE 0 END), 0) AS total_distributed_zats
+            COALESCE(SUM(CASE WHEN status IN ('SIMULATED_PAID', 'PAID') THEN amount_zats ELSE 0 END), 0) AS total_distributed_zats
         FROM payouts
         WHERE market_id = ?
         """,
@@ -155,6 +155,71 @@ async def resolve_market(
         raise
 
     return result
+
+
+async def list_pending_payouts(conn: aiosqlite.Connection) -> list[dict[str, Any]]:
+    """Return real-mode PENDING payout jobs for the background payout worker."""
+
+    cursor = await conn.execute(
+        "SELECT p.id, p.market_id, p.payout_addr, p.amount_zats, p.created_at "
+        "FROM payouts p JOIN markets m ON m.id = p.market_id "
+        "WHERE p.status = 'PENDING' AND m.mode = 'real' ORDER BY p.id ASC"
+    )
+    rows = await cursor.fetchall()
+    await cursor.close()
+    return [
+        {
+            "id": row["id"],
+            "market_id": row["market_id"],
+            "payout_addr": row["payout_addr"],
+            "amount_zatoshi": row["amount_zats"],
+            "created_at": row["created_at"],
+        }
+        for row in rows
+    ]
+
+
+async def mark_payout_paid(
+    conn: aiosqlite.Connection,
+    payout_id: int,
+    payout_txid: str,
+    now: str | datetime | None = None,
+) -> dict[str, Any]:
+    """Atomically mark one PENDING real payout as PAID with its broadcast txid."""
+
+    if isinstance(payout_id, bool) or not isinstance(payout_id, int) or payout_id < 1:
+        raise ValueError("payout_id must be a positive integer")
+    if not isinstance(payout_txid, str) or not payout_txid.strip() or len(payout_txid) > 128:
+        raise ValueError("payout_txid must be a non-empty string up to 128 characters")
+    now_iso = utc_now_iso(_now_dt(now))
+    async with write_tx(conn):
+        cursor = await conn.execute(
+            "UPDATE payouts SET status = 'PAID', payout_txid = ?, settled_at = ? "
+            "WHERE id = ? AND status = 'PENDING'",
+            (payout_txid, now_iso, payout_id),
+        )
+        if cursor.rowcount != 1:
+            await cursor.close()
+            raise AppError(409, "PAYOUT_NOT_PENDING", "Payout is not pending")
+        await cursor.close()
+    cursor = await conn.execute(
+        "SELECT id, market_id, payout_addr, amount_zats, status, payout_txid, created_at, settled_at "
+        "FROM payouts WHERE id = ?",
+        (payout_id,),
+    )
+    row = await cursor.fetchone()
+    await cursor.close()
+    assert row is not None
+    return {
+        "id": row["id"],
+        "market_id": row["market_id"],
+        "payout_addr": row["payout_addr"],
+        "amount_zatoshi": row["amount_zats"],
+        "status": row["status"],
+        "payout_txid": row["payout_txid"],
+        "created_at": row["created_at"],
+        "settled_at": row["settled_at"],
+    }
 
 
 async def get_public_payout_summary(conn: aiosqlite.Connection, market_id: str) -> dict[str, Any]:

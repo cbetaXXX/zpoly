@@ -122,9 +122,71 @@ BEGIN
 END;
 """
 
+DDL_V2 = """
+DROP TRIGGER IF EXISTS trg_payouts_mode_matches_market;
+DROP INDEX IF EXISTS idx_payouts_market_status;
+ALTER TABLE payouts RENAME TO payouts_v1;
+CREATE TABLE payouts (
+    id           INTEGER PRIMARY KEY AUTOINCREMENT,
+    market_id    TEXT NOT NULL REFERENCES markets(id) ON DELETE RESTRICT,
+    payout_addr  TEXT NOT NULL CHECK (length(trim(payout_addr)) > 0),
+    amount_zats  INTEGER NOT NULL CHECK (amount_zats > 0),
+    status       TEXT NOT NULL CHECK (status IN ('PENDING', 'SIMULATED_PAID', 'PAID')),
+    payout_txid  TEXT UNIQUE CHECK (payout_txid IS NULL OR length(trim(payout_txid)) BETWEEN 1 AND 128),
+    created_at   TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+    settled_at   TEXT,
+    UNIQUE (market_id, payout_addr),
+    CHECK (
+        (status = 'PENDING' AND payout_txid IS NULL AND settled_at IS NULL)
+        OR (status IN ('SIMULATED_PAID', 'PAID') AND payout_txid IS NOT NULL AND settled_at IS NOT NULL)
+    )
+);
+INSERT INTO payouts (id, market_id, payout_addr, amount_zats, status, payout_txid, created_at, settled_at)
+SELECT id, market_id, payout_addr, amount_zats, status, payout_txid, created_at, settled_at
+FROM payouts_v1;
+DROP TABLE payouts_v1;
+CREATE INDEX idx_payouts_market_status ON payouts (market_id, status);
+CREATE TRIGGER trg_payouts_mode_matches_market
+BEFORE INSERT ON payouts
+BEGIN
+    SELECT CASE
+        WHEN (SELECT mode FROM markets WHERE id = NEW.market_id) = 'simulated'
+             AND NEW.status <> 'SIMULATED_PAID' THEN RAISE(ABORT, 'payout_mode_mismatch')
+        WHEN (SELECT mode FROM markets WHERE id = NEW.market_id) = 'real'
+             AND NEW.status NOT IN ('PENDING', 'PAID') THEN RAISE(ABORT, 'payout_mode_mismatch')
+    END;
+END;
+CREATE TRIGGER trg_payouts_mode_matches_market_update
+BEFORE UPDATE ON payouts
+BEGIN
+    SELECT CASE
+        WHEN (SELECT mode FROM markets WHERE id = NEW.market_id) = 'simulated'
+             AND NEW.status <> 'SIMULATED_PAID' THEN RAISE(ABORT, 'payout_mode_mismatch')
+        WHEN (SELECT mode FROM markets WHERE id = NEW.market_id) = 'real'
+             AND NEW.status <> 'PAID' THEN RAISE(ABORT, 'payout_mode_mismatch')
+    END;
+END;
+CREATE TRIGGER trg_payouts_immutable_after_settlement
+BEFORE UPDATE ON payouts
+WHEN OLD.status <> 'PENDING'
+BEGIN
+    SELECT RAISE(ABORT, 'payout_already_settled');
+END;
+CREATE TRIGGER trg_payouts_immutable_fields
+BEFORE UPDATE ON payouts
+WHEN NEW.payout_addr <> OLD.payout_addr
+    OR NEW.amount_zats <> OLD.amount_zats
+    OR NEW.market_id <> OLD.market_id
+    OR NEW.created_at <> OLD.created_at
+BEGIN
+    SELECT RAISE(ABORT, 'payout_immutable');
+END;
+"""
+
 # Ordered schema migrations: (target user_version, SQL script).
 MIGRATIONS: list[tuple[int, str]] = [
     (1, DDL_V1),
+    (2, DDL_V2),
 ]
 
 

@@ -2,7 +2,7 @@
 
 > **Submission status (verified 2026-12-20): NOT READY TO SUBMIT YET.**
 > **T001–T037 are implemented and verified (37 of 40 tasks).** The simulated app runs end to end
-> (FastAPI API + single-page browser UI + local QR + CLI scripts), **98 offline tests pass**, the
+> (FastAPI API + single-page browser UI + local QR + CLI scripts), **102 offline tests pass**, the
 > G1 timing checks and G3 Tailwind-CDN-blocked fallback pass, and a clean-database checklist dry run
 > completed in **6.2 s** automated (limit 3:00). Remaining before submission: record and post the
 > ≤3-minute demo video (T038), fill final README placeholders and commit/tag/push (T039), and
@@ -80,7 +80,7 @@ prototype for testnet or simulated funds only, not a real-money gambling product
 **The simulated app is runnable end to end (API + browser UI + scripts).** `tasks.md` has **37 of
 40 tasks completed (T001–T037)** and 3 open (T038–T040: demo video, final placeholders/commit/tag/push,
 website form). A git-ignored Python 3.13.5 virtualenv (`.venv/`) was used for verification;
-`pytest -q` passes **98 tests**. Browser checks (Playwright + system Chrome) passed the public UI,
+`pytest -q` passes **102 tests**. Browser checks (Playwright + system Chrome) passed the public UI,
 QR decode/copy, modal simulator, CLI fixture, Admin / Demo resolve and payout queue, market
 creation/duplicate/filters, quick simulate, simulator-flag-off behavior, and Tailwind-CDN-blocked
 fallback.
@@ -92,7 +92,7 @@ fallback.
 | Batch 1 core: `app/db.py`, `app/models.py`, `app/zcash_client.py`, pure helpers in `app/services/pool.py` | Present |
 | Batch 2: `app/config.py`, `app/main.py` (8 JSON routes + `/`/`/admin`), `app/services/markets.py`, `ingest.py`, `resolve.py`, `scripts/seed.py`, `scripts/simulate_bet.py` | Present — verified live |
 | Batch 3: `static/index.html`, `static/app.js`, local `static/qr.js` (single page, Place Bet modal, Admin / Demo panel, inline-SVG QR) | Present — browser checks passed |
-| Tests (`tests/conftest.py`, `test_zcash_client.py`, `test_pool_math.py`, `test_api.py`, `test_privacy.py`, `test_ingest_script.py`, `test_market_shielded_addr.py`) | Present - 98 passing |
+| Tests (`tests/conftest.py`, `test_zcash_client.py`, `test_pool_math.py`, `test_api.py`, `test_privacy.py`, `test_ingest_script.py`, `test_market_shielded_addr.py`, `test_wallet_integration.py`) | Present - 102 passing |
 | Runnable local demo UI + API (simulated mode, local SQLite) | Present — clean-DB dry run and G1/G3 checks passed |
 | Demo video, final README placeholders, final commit/tag/push, website form | **Not done (T038–T040)** |
 
@@ -114,7 +114,8 @@ FastAPI routes (app/main.py)
         │
         └── ZcashClient boundary (app/zcash_client.py)
                  ├── MockZcashClient  — simulated deposits + synthetic txid
-                 └── RealZcashClient  — fail-closed stub, no live lightwalletd poller
+                 └── RealZcashClient  — fail-closed stub, or optional local zcash-devtool wallet
+                                        (background sync/ingest + automatic testnet payouts)
 
 Shielded memo flow:
 Wallet (testnet utest1... address + encrypted JSON memo <=512 bytes)
@@ -180,14 +181,23 @@ resolution, and payout calculation are application logic run by a centralized op
   `zcash:<shielded_address>?amount=<ZEC>&memo=<base64url>` (or without `amount`) with base64url
   memo encoding without `=` padding. `amount` is optional and never enters the memo. Wallet
   support for memo QR codes varies; copyable address and memo are always available.
-- **lightwalletd / wallet RPC**: not implemented. `RealZcashClient` is a **fail-closed stub**:
-  `observe_deposits()` raises `ZcashBackendUnavailable`, and `backend_status` is `not_implemented`
-  (empty `LIGHTWALLETD_URL`) or `unavailable`. The token-gated `POST /api/zcash/ingest` entry
-  exists and is tested offline for externally normalized deposits, but there is no live
-  lightwalletd scanner, wallet RPC, viewing-key handling, or deposit poller.
+- **lightwalletd / wallet RPC**: optional local `zcash-devtool` wallet adapter (`app/zcash_wallet.py`
+  and `app/services/wallet_worker.py`) can sync through Testnet lightwalletd (`zecrocks` resolves to
+  `testnet.zec.rocks:443`), parse decrypted received memos, and send shielded payouts when
+  `ZCASH_WALLET_CLI` is configured in real mode. Without that configuration, `RealZcashClient`
+  remains the **fail-closed stub** (`observe_deposits()` raises `ZcashBackendUnavailable`;
+  `backend_status` `not_implemented`/`unavailable`). The token-gated `POST /api/zcash/ingest` entry
+  also remains available for externally normalized deposits. There is no direct Python wallet SDK,
+  viewing-key handling, or hardened indexer.
 - **No smart contracts, no AMM, no order book**: parimutuel YES/NO pools only.
-- **Not yet verified on-chain**: no Zcash transaction has been sent to or observed from the network
-  by this repository; all deposits in the current demo are synthetic or test-supplied.
+- **On-chain verification status**: the local `zcash-devtool.exe` was built and verified for
+  `wallet init -n test -s zecrocks`, `list-addresses`, and `sync --enhance`. A funded canonical
+  Testnet E2E was completed on NU8: a real shielded deposit with a zpoly memo was auto-ingested
+  (deposit txid `0b53cc7b73d186e75e0e0b5979d5eb8b0bd81454a976e77f309d2a0a15b04679`, mined at
+  block 4765969), the market was resolved, and the background worker auto-sent the real payout
+  (txid `881b55271b1d1bb673814c1fe638a939e405fe45411349a09072342771778e98`, mined at block
+  4765971; recipient spendable balance confirmed +0.005 TAZ net of fees). This is testnet TAZ only;
+  no mainnet or real-value ZEC is involved.
 
 ### Encrypted memo schema (implemented)
 
@@ -215,8 +225,8 @@ Validation rules from the design, implemented in `app/zcash_client.py` and `app/
 | --- | --- |
 | Zcash protocol (when a real shielded transaction is used) | Confidentiality of shielded note/memo contents on-chain; spend-key authorization of funds; testnet TAZ has no real-money value |
 | zpoly backend and operator | Memo schema validation, market open/close checks, `txid` uniqueness, atomic pool updates, integer payout math, rounding policy, access tokens; the operator is trusted and centralized |
-| Third parties | User's wallet must support the right testnet, shielded memo entry, and optionally ZIP-321 memo QR; `lightwalletd`/wallet RPC would be needed for a live adapter (not implemented); Tailwind CDN serves styling only and receives no bet data from the app |
-| Simulated or experimental | `MockZcashClient`, synthetic deposits/`txid`s, simulated payout jobs, fail-closed `RealZcashClient`, and all FROST multisig/decentralized-oracle ideas (roadmap only) |
+| Third parties | User's wallet must support the right testnet, shielded memo entry, and optionally ZIP-321 memo QR; optional real mode depends on a locally installed `zcash-devtool` binary and public Testnet lightwalletd; Tailwind CDN serves styling only and receives no bet data from the app |
+| Simulated or experimental | `MockZcashClient`, synthetic deposits/`txid`s, simulated payout jobs, fail-closed `RealZcashClient` without wallet CLI, the optional `zcash-devtool` developer wallet (centralized testnet custody), and all FROST multisig/decentralized-oracle ideas (roadmap only) |
 
 The centralized operator can read memos and payout addresses, can censor or freeze deposits, can
 misresolve a market, and is a single point of trust for escrow. This MVP is **not trustless**.
@@ -265,20 +275,22 @@ display and inputs only; floats never touch accounting.
 
 ### Real vs. Simulated
 
-| Aspect | Simulated mode (implemented, default) | Real mode (implemented fail-closed boundary, no live Zcash) |
+| Aspect | Simulated mode (implemented, default) | Real mode (optional `zcash-devtool` Testnet wallet; fail-closed stub when unconfigured) |
 | --- | --- | --- |
-| Adapter | `MockZcashClient`: deterministic fixture testnet addresses, synthetic deposit `txid = sim-<uuid>`, `source = simulated` | `RealZcashClient` fail-closed stub (`observe_deposits()` raises; `backend_status` `not_implemented` / `unavailable`); never fabricates deposits |
-| Activation | `ZEC_MODE=simulated` and `ENABLE_SIMULATOR=true` (defaults) | `ZEC_MODE=real`, non-default different `ADMIN_TOKEN`/`INGEST_TOKEN`, `ZEC_NETWORK=testnet`; simulator is forced off; startup rejects an existing DB containing simulated markets |
-| Deposit entry | `POST /api/dev/simulate-bet` (no token, simulator-gated) and `scripts/simulate_bet.py`; `POST /api/zcash/ingest` also works in simulated mode with the ingest token | `POST /api/zcash/ingest` with `X-Ingest-Token` and `confirmations >= MIN_CONFIRMATIONS` for externally normalized deposits; no live lightwalletd poller exists |
-| On-chain ZEC | None; synthetic deposits and synthetic `txid` | None in this repository; no transaction has been sent or observed; a future adapter would accept normalized testnet deposits |
-| Payout jobs | `SIMULATED_PAID` with synthetic `payout_txid` and `settled_at`; summary reports simulated distributed counts/totals | `PENDING`, no `payout_txid`/`settled_at`; distributed counts/totals are `0`; **no real payout broadcast in any mode** |
-| Mode isolation | Default; visible `SIMULATED` badge in UI; public `mode` / `simulator_enabled` metadata | Startup fails if existing DB markets have the other mode; no fallback to mock; use a separate `DATABASE_PATH` |
-| Demo honesty | Every simulated bet and payout is disclosed; simulated volume is never presented as on-chain activity | Must not claim live Zcash support unless a real adapter is actually implemented and tested |
+| Adapter | `MockZcashClient`: deterministic fixture testnet addresses, synthetic deposit `txid = sim-<uuid>`, `source = simulated` | With `ZCASH_WALLET_CLI` set: `DevtoolWallet` shells out to local `zcash-devtool`; `RealZcashClient` delegates deposit observation; `wallet_worker` polls and can broadcast payouts. Without wallet CLI: `RealZcashClient` remains the fail-closed stub (`observe_deposits()` raises; `backend_status` `not_implemented` / `unavailable`) |
+| Activation | `ZEC_MODE=simulated` and `ENABLE_SIMULATOR=true` (defaults) | `ZEC_MODE=real`, non-default different `ADMIN_TOKEN`/`INGEST_TOKEN`, `ZEC_NETWORK=testnet`, separate `DATABASE_PATH`, `MARKET_SHIELDED_ADDR`, plus `ZCASH_WALLET_CLI`/`ZCASH_WALLET_DIR`/`ZCASH_WALLET_IDENTITY` for live wallet mode; simulator is forced off; startup rejects an existing DB containing simulated markets |
+| Deposit entry | `POST /api/dev/simulate-bet` (no token, simulator-gated) and `scripts/simulate_bet.py`; `POST /api/zcash/ingest` also works in simulated mode with the ingest token | With wallet CLI: background worker runs `wallet sync --enhance`, scans incoming shielded notes, validates zpoly JSON memos, and ingests confirmed deposits (`confirmations >= MIN_CONFIRMATIONS`, `source = live`). Also accepts `POST /api/zcash/ingest` with `X-Ingest-Token` for externally normalized deposits. Without wallet CLI: only the token-gated ingest entry exists |
+| On-chain ZEC | None; synthetic deposits and synthetic `txid` | With wallet CLI: optional local Testnet wallet signs/broadcasts real shielded TAZ transactions (deposits via bettor wallet; payouts via market wallet). Without wallet CLI: none; never fabricates deposits. Mainnet is always refused |
+| Payout jobs | `SIMULATED_PAID` with synthetic `payout_txid` and `settled_at`; summary reports simulated distributed counts/totals | With wallet CLI + `ZCASH_AUTO_PAYOUTS=true`: resolve creates `PENDING` rows; worker sends each exact entitlement (fee paid from extra wallet fee reserve; requires `spendable >= pending total + ZCASH_PAYOUT_FEE_RESERVE_ZATS`), stores real `payout_txid`, marks `PAID`; summary counts `PAID` as distributed. Without wallet CLI or with auto payouts off: rows stay `PENDING` with distributed totals `0` |
+| Mode isolation | Default; visible `SIMULATED` badge in UI; public `mode` / `simulator_enabled` metadata | Startup fails if existing DB markets have the other mode; no fallback to mock; use a separate `DATABASE_PATH`; UI shows `REAL MODE` |
+| Demo honesty | Every simulated bet and payout is disclosed; simulated volume is never presented as on-chain activity | Must disclose when the optional testnet wallet is not configured or not actually funded; `zcash-devtool` is a developer tool, not production custody; payouts are irreversible testnet transactions |
 
-**Bottom line:** the demo is simulated only. The real adapter is a fail-closed stub, not a working
-testnet integration, and the application never broadcasts real payouts. Any statement that says
-"Live Adapter Ready", "real Zcash integration", or "working payouts" would be false for this
-repository today.
+**Bottom line:** the default demo remains simulated. Real mode without a configured wallet CLI
+stays a fail-closed stub. The optional Testnet wallet mode (`zcash-devtool` with
+`MARKET_SHIELDED_ADDR`, background poller, and payout worker) was verified end-to-end on canonical
+Testnet NU8: a real shielded deposit with a zpoly memo was auto-ingested and, after resolve, the
+worker broadcast the automatic Testnet payout and marked it `PAID` with the real txid. It is still
+centralized operator custody, testnet-only (TAZ has no value), and not production-ready.
 
 ## 5. Repository Map & Exact File Paths
 
@@ -308,6 +320,8 @@ app/services/pool.py                 # pure PayoutPlan/compute_payout_plan/publi
 app/services/markets.py              # list/detail (recent_bets allowlist), admin create, idempotent seed
 app/services/ingest.py               # idempotent txid ingestion, 202 pending below MIN_CONFIRMATIONS, mode checks
 app/services/resolve.py              # atomic resolve, VOID, payout rows, public summary, admin payout queue
+app/services/wallet_worker.py        # background wallet deposit poller + automatic real payout worker
+app/zcash_wallet.py                  # optional zcash-devtool CLI wallet adapter (sync, observe, send payout)
 static/index.html                    # single-page public + collapsible Admin / Demo panel (Tailwind CDN + fallback CSS)
 static/app.js                        # polling, cards, filters, countdowns, detail, Place Bet modal, admin panel, QR
 static/qr.js                         # local vendored MIT qrcode-generator wrapped as window.ZpolyQR.toSvg
@@ -321,7 +335,10 @@ tests/test_api.py                    # public/admin routes, auth, simulate/inges
 tests/test_privacy.py                # public allowlists, canary absence, admin-only queue, log redaction, static assets
 tests/test_ingest_script.py          # unit tests for optional ingest_testnet_tx.py helper (no network)
 tests/test_market_shielded_addr.py   # fixture default vs MARKET_SHIELDED_ADDR override tests
+tests/test_wallet_integration.py     # fake zcash-devtool CLI tests for wallet adapter, ingest, auto payouts, migration
 data/zpoly.db                     # runtime SQLite (git-ignored; created when the app runs)
+tools/                            # local zcash-devtool.exe (git-ignored; not committed)
+wallet-data/                      # local testnet wallet dir, identity file, and DBs (git-ignored)
 ```
 
 There is no `.env` in the checkout; `.env`, `.env.*` (except `.env.example`), `data/`, SQLite
@@ -423,6 +440,56 @@ an idempotent replay (the ingest endpoint returns HTTP `200` with `duplicate: tr
 duplicate error if a deployment maps it that way). Other errors (for example `401` or a closed
 market) go to stderr with a non-zero exit code. The default simulated mode is unchanged.
 
+### Optional real Testnet wallet mode (`zcash-devtool`)
+
+The real-mode wallet adapter is optional and requires a locally installed `zcash-devtool` binary
+(not vendored; `tools/` and `wallet-data/` are git-ignored). Build it from
+`https://github.com/zcash/zcash-devtool` (Rust 1.91+; verified on Windows with Rust 1.96 +
+MSVC) and copy the executable to `tools/zcash-devtool.exe`. Then create a throwaway Testnet wallet
+outside Git:
+
+```powershell
+New-Item -ItemType Directory -Force tools, wallet-data
+# Build zcash-devtool from source, then copy target\release\zcash-devtool.exe to tools\
+'' | .\tools\zcash-devtool.exe wallet -w wallet-data\testnet init --name zpoly -i wallet-data\identity.txt -n test -s zecrocks
+.\tools\zcash-devtool.exe wallet -w wallet-data\testnet list-addresses
+.\tools\zcash-devtool.exe wallet -w wallet-data\testnet sync --enhance -s zecrocks
+```
+
+Fund the printed `utest1...` address from a Testnet faucet (or another funded Testnet wallet), then
+configure real mode in a local env file such as git-ignored `.env.real` (use a separate
+`DATABASE_PATH` and non-default tokens). Keep `.env` in simulated mode for normal tests/demo:
+
+```dotenv
+# .env.real (local only; ignored by .gitignore's .env.* rule)
+ZEC_MODE=real
+ZEC_NETWORK=testnet
+DATABASE_PATH=data/zpoly-real.db
+ADMIN_TOKEN=<non-default-admin-token>
+INGEST_TOKEN=<non-default-ingest-token>
+MARKET_SHIELDED_ADDR=<wallet utest1... address>
+ZCASH_WALLET_CLI=tools/zcash-devtool.exe
+ZCASH_WALLET_DIR=wallet-data/testnet
+ZCASH_WALLET_IDENTITY=wallet-data/identity.txt
+ZCASH_WALLET_SERVER=zecrocks
+ZCASH_AUTO_PAYOUTS=true
+ZCASH_WALLET_POLL_SECONDS=10
+ZCASH_PAYOUT_FEE_RESERVE_ZATS=100000
+```
+
+Start the real Testnet demo with one command (Uvicorn sets the env vars from the file before the
+app imports):
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --env-file .env.real
+```
+
+With the wallet CLI configured, startup begins a background poller: it syncs the wallet, ingests
+confirmed shielded deposits carrying valid zpoly memos, and (when auto payouts are enabled)
+broadcasts `PENDING` payouts after resolve, stores real Testnet `payout_txid`s, and marks them
+`PAID`. If wallet balance is below pending payouts plus the fee reserve, payouts remain `PENDING`.
+Never commit `wallet-data/`, `tools/`, `.env.real`, seed phrases, or identity files.
+
 To resolve the fixture market from a terminal (or use the Admin / Demo panel in `/admin`):
 
 ```bash
@@ -447,7 +514,7 @@ You can also resolve from the Admin / Demo panel in `/admin`. A second identical
 
 | Variable | Value in `.env.example` | Behavior | Implementation status |
 | --- | --- | --- | --- |
-| `ZEC_MODE` | `simulated` | `simulated` (default) or `real`; invalid values fail startup; real mode is the fail-closed stub only | Read by `app/config.py`; validated at startup |
+| `ZEC_MODE` | `simulated` | `simulated` (default) or `real`; invalid values fail startup; real mode uses the optional `zcash-devtool` wallet when configured, otherwise the fail-closed stub | Read by `app/config.py`; validated at startup |
 | `ZEC_NETWORK` | `testnet` | Testnet only; `mainnet` is refused at settings validation | Read by `app/config.py` |
 | `DATABASE_PATH` | `data/zpoly.db` | SQLite file path; parent directory created on init; runtime `data/` is git-ignored | Read by `app/config.py`; created at runtime |
 | `ADMIN_TOKEN` | `dev-admin-token-change-me` | Shared admin secret for `X-Admin-Token` (alias `ADMIN_TOKEN`) on `POST /api/markets`, resolve, and admin payout queue; real mode refuses default/missing value; must differ from `INGEST_TOKEN` | Read by `app/config.py`; dev-only default, rejected in real mode |
@@ -456,8 +523,15 @@ You can also resolve from the Admin / Demo panel in `/admin`. A second identical
 | `SEED_DEMO_MARKETS` | `true` | Idempotently seed the three demo markets at startup in simulated mode; real mode skips demo seeding and logs a warning; set `false` for tests / script-driven seeding | Read by `app/config.py` |
 | `RECENT_BETS_LIMIT` | `10` | Maximum number of newest public `recent_bets` entries | Read by `app/config.py` |
 | `MIN_CONFIRMATIONS` | `1` | Ingest calls below this confirmation count return `202 pending: true` without writing; no credit until met | Read by `app/config.py` |
-| `LIGHTWALLETD_URL` | empty | Reserved for the real adapter; empty means the real stub reports `not_implemented`; non-empty reports `unavailable`; unused by simulation | Reserved; real adapter not implemented |
-| `MARKET_SHIELDED_ADDR` | commented out (`# MARKET_SHIELDED_ADDR=utest1...`) | Optional live Testnet unified address; when set, validated with the existing Bech32m/HRP validator and returned as market `shielded_address` for new/seeded markets (Place Bet modal and ZIP-321 QR); unset keeps fixture addresses | Read by `app/config.py`; validated by `app/zcash_client.py` at client creation |
+| `LIGHTWALLETD_URL` | empty | Reserved for the fail-closed real stub status; empty reports `not_implemented`, non-empty reports `unavailable`; unused by simulation | Reserved; not used by the optional wallet CLI adapter |
+| `MARKET_SHIELDED_ADDR` | commented out (`# MARKET_SHIELDED_ADDR=utest1...`) | Optional live Testnet unified address; when set, validated with the existing Bech32m/HRP validator and returned as market `shielded_address` for new/seeded markets (Place Bet modal and ZIP-321 QR); required when `ZCASH_WALLET_CLI` is set; unset keeps fixture addresses | Read by `app/config.py`; validated by `app/zcash_client.py` at client creation |
+| `ZCASH_WALLET_CLI` | commented out (`# ZCASH_WALLET_CLI=tools/zcash-devtool.exe`) | Optional path to a local `zcash-devtool` executable; requires `ZEC_MODE=real`, `MARKET_SHIELDED_ADDR`, wallet dir/identity; when blank the real adapter stays fail-closed stub | Read by `app/config.py`; used by `app/zcash_wallet.py` |
+| `ZCASH_WALLET_DIR` | commented out (`# ZCASH_WALLET_DIR=wallet-data/testnet`) | Local testnet wallet directory; never commit (git-ignored `wallet-data/`) | Used when wallet CLI is set |
+| `ZCASH_WALLET_IDENTITY` | commented out (`# ZCASH_WALLET_IDENTITY=wallet-data/identity.txt`) | Local age identity file used to decrypt the wallet seed for sending; never commit | Used when wallet CLI is set |
+| `ZCASH_WALLET_SERVER` | `zecrocks` (commented in example) | Lightwalletd server selector passed to `zcash-devtool` (`zecrocks` resolves to Testnet `testnet.zec.rocks:443`; custom `host:port` also accepted) | Used when wallet CLI is set |
+| `ZCASH_AUTO_PAYOUTS` | `true` (commented in example) | When wallet CLI is set, the worker broadcasts pending real-mode payouts and marks them `PAID`; set `false` to only poll deposits and leave payouts `PENDING` | Read by `app/config.py` |
+| `ZCASH_WALLET_POLL_SECONDS` | `20` (commented in example) | Background wallet sync/ingest/payout poll interval in seconds (>=1) | Read by `app/config.py` |
+| `ZCASH_PAYOUT_FEE_RESERVE_ZATS` | `100000` (commented in example) | Extra wallet balance (zatoshi) required above pending payout amounts to cover network fees; if insufficient, payouts stay `PENDING` | Read by `app/config.py` |
 | `ZEC_VIEWING_KEY` | commented out (`# ZEC_VIEWING_KEY=`) | Placeholder only; not consumed by MVP settings or the fail-closed real stub; never commit a real viewing key | Not used |
 
 Secrets and privacy: keep `.env` out of Git, use placeholders in docs and videos, and never put
@@ -490,7 +564,7 @@ payout queue view, and a quick-simulate form (hidden when the effective simulato
 
 ### Current testing reality
 
-Batch 1-3 tests pass offline: **98 passed** with `pytest -q` (verified with
+Batch 1-3 tests pass offline: **102 passed** with `pytest -q` (verified with
 `.venv\Scripts\python.exe -m pytest -q`, Python 3.13.5, 1 existing Starlette TestClient
 deprecation warning). Coverage includes memo/address/adapter validation, pure and DB payout math,
 rounding dust, VOID, idempotent replay, concurrent deposits, deposit-vs-resolve race, timed
@@ -500,7 +574,7 @@ and static UI shell/asset checks.
 
 Final verification (T036/T037, 2026-12-20):
 
-- `pytest -q`: **98 passed** (6.3 s); `python -m compileall -q app scripts tests`: exit 0;
+- `pytest -q`: **102 passed**; `python -m compileall -q app scripts tests`: exit 0;
   `node --check static/app.js` and `node --check static/qr.js`: exit 0.
 - G1 (a) timed resolve of 100 accepted bets: **0.019 s** (limit < 1.0 s), measured by
   `tests/test_pool_math.py::test_timed_100_bet_resolution_under_one_second`.
@@ -541,6 +615,14 @@ Test files:
 - `tests/test_privacy.py` - public allowlists, canary absence, admin-only queue, log redaction, static assets
 - `tests/test_ingest_script.py` - optional ingest helper validation, token source, canonical payload, status output
 - `tests/test_market_shielded_addr.py` - default fixture address vs `MARKET_SHIELDED_ADDR` override and validation
+- `tests/test_wallet_integration.py` - fake `zcash-devtool` CLI tests: parsing, confirmations, deposit ingest, auto payout `PAID`, insufficient fee reserve, settings validation
+
+Live Testnet E2E evidence (2026-12-20, canonical Nu8 chain, `testnet.zec.rocks:443`):
+
+- Funding/top-up tx: `9d8996a8e4b3f9fd6875f89bc83a68aa1cd8d115c7258634c0321d401dccd7b2` (0.05 TAZ to market wallet)
+- Bettor deposit tx with zpoly memo: `0b53cc7b73d186e75e0e0b5979d5eb8b0bd81454a976e77f309d2a0a15b04679` (mined block 4765969; auto-ingested as 500,000 zats YES)
+- Auto payout tx after resolve: `881b55271b1d1bb673814c1fe638a939e405fe45411349a09072342771778e98` (mined block 4765971; status `PAID`; recipient spendable balance 998,000 zats after 500,000 deposit + fees + 500,000 payout)
+- Server logs checked for token/address/memo canaries: none leaked.
 
 ### Verified expected results
 
@@ -579,15 +661,19 @@ Test files:
 
 ### Current submission gaps (T038–T040)
 
-- **Demo video and final submission package are missing.** The simulated app, 98 offline tests,
+- **Demo video and final submission package are missing.** The simulated app, 102 offline tests,
   browser smoke, G1/G3 checks, and dry run pass, but no ≤3-minute video has been recorded, final
   README placeholders (team role, Telegram demo link) are not filled, the final commit/tag/push has
   not been done, and the website submission form is not submitted.
-- **README updates for T034–T037 are in the working tree.** Last pushed `HEAD` is `cddd3bc`
-  (Batch 3); the final verification README/tasks updates still need to be committed and pushed in
-  T039 together with the video link and placeholders.
-- **No on-chain Zcash transaction has been demonstrated.** All deposits in the demo are simulated
-  or test-supplied through the normalized ingest entry.
+- **Latest wallet/verification updates are in the working tree.** Last pushed baseline is
+  `dde26aa`; the optional Testnet wallet adapter, auto-payout worker, docs, and fake-CLI tests are
+  uncommitted and will be included in the final T039 commit/tag/push together with the video link
+  and placeholders.
+- **Real Testnet E2E verified, with operational caveats.** A funded canonical-Testnet deposit →
+  auto-ingest → resolve → auto-payout round trip passed on NU8 (deposit/ payout txids in Section 3
+  and Section 8). The local wallet (`tools/`, `wallet-data/`) is gitignored; funding comes from
+  Testnet TAZ only, and the operator wallet must keep an extra fee reserve and remain online for
+  background polling/payouts.
 
 ### Design and Zcash limitations (even after implementation)
 
@@ -595,13 +681,20 @@ Test files:
   or appeal mechanism. The operator controls market receiving keys/escrow, can see memos and
   payout addresses, and can censor, freeze, misresolve, or fail to pay. Users must trust the
   operator. This is not trustless.
-- **No real payouts:** The application never broadcasts ZEC payouts. Simulated mode marks jobs
-  `SIMULATED_PAID` with synthetic references; real mode leaves jobs `PENDING` with zero
-  distributed totals. Winners are not paid by this MVP.
-- **Real adapter is a stub:** `RealZcashClient` is a fail-closed stub with no lightwalletd scanner,
-  wallet RPC, viewing-key handling, or deposit poller. The token-gated `POST /api/zcash/ingest`
-  entry exists and is tested offline for externally normalized deposits, but no live testnet
-  deposit has been ingested. `ZEC_VIEWING_KEY` is a commented placeholder and unused.
+- **Payout broadcasting depends on optional local wallet:** Simulated mode marks jobs
+  `SIMULATED_PAID` with synthetic references. Real mode without `ZCASH_WALLET_CLI` leaves jobs
+  `PENDING` with zero distributed totals and never broadcasts. With the optional local
+  `zcash-devtool` wallet configured and `ZCASH_AUTO_PAYOUTS=true`, the background worker broadcasts
+  real Testnet payouts and stores real `payout_txid`s; fees are paid from an extra wallet reserve,
+  not from pool accounting. This is a developer-tool wallet under centralized operator custody,
+  not production disbursement infrastructure.
+- **Optional wallet adapter limits:** The local `zcash-devtool` binary is not vendored; it must be
+  installed separately and pointed to by `ZCASH_WALLET_CLI`; wallet data/seed/identity live in
+  git-ignored `wallet-data/`. The poller relies on periodic CLI sync (not a hardened indexer),
+  payout idempotency recovers broadcast txids via a payout memo, and a wallet restart/crash during
+  broadcast still requires operational care. Without the wallet CLI, `RealZcashClient` remains the
+  fail-closed stub with no live lightwalletd scanner. `ZEC_VIEWING_KEY` is a commented placeholder
+  and unused.
 - **Testnet/simulation only:** Mainnet is refused. No mainnet custody, real funds, fiat,
   real-money gambling, KYC/AML, or legal compliance tooling.
 - **One bet per transaction:** `bets.txid` is globally unique; a transaction with multiple
@@ -633,8 +726,8 @@ Test files:
 | --- | --- | --- |
 | Custody / escrow | Centralized operator controls market receiving keys and testnet escrow | **FROST t-of-n threshold multisig** custody with separated signers and spending policy |
 | Resolution | Single admin token / centralized oracle | **Decentralized oracle** with independent reporters, commit-reveal, dispute/challenge window, and fallback resolution |
-| Payouts | Computed entitlements + simulated jobs; real jobs pending | Threshold-signed automated payouts with idempotent queue, retries, fee management, and reconciliation |
-| Zcash ingestion | Mock by default; fail-closed real stub; token-gated normalized ingest entry | Hardened lightwalletd/wallet indexer with confirmations, reorg handling, key isolation, monitoring |
+| Payouts | Computed entitlements + simulated jobs; real jobs pending or optional local `zcash-devtool` Testnet auto-payout worker (`PENDING` → `PAID`) | Threshold-signed automated payouts with idempotent queue, retries, fee management, and reconciliation |
+| Zcash ingestion | Mock by default; fail-closed real stub without wallet CLI; optional `zcash-devtool` Testnet poller + token-gated normalized ingest entry | Hardened lightwalletd/wallet indexer with confirmations, reorg handling, key isolation, monitoring |
 | Privacy | Shielded memo, aggregate public API, capped recent tape, aggregate summary | Viewing-key separation, minimized retention, configurable tape/summary visibility, metadata hardening, independent audit |
 | Operations | One process, SQLite, shared tokens | Hardened deployment, scoped operator auth/audit, TLS, rate limits, backups, monitoring, non-custodial claims |
 
@@ -723,8 +816,9 @@ No real ZEC is sent or received."** Repeat it at the close.
    `X-Admin-Token`). Show summary: 2 payout jobs, 2 simulated tx, 2.10 ZEC distributed
    (simulated), 0 pending, dust 0 zats. Open the token-gated payout queue
    (`GET /api/admin/markets/zec-above-100-2026/payouts`): two 1.05 ZEC `SIMULATED_PAID` rows. Show
-   that a replay resolve returns `409 MARKET_ALREADY_RESOLVED` and note real mode leaves jobs
-   `PENDING` (no real payout broadcast).
+   that a replay resolve returns `409 MARKET_ALREADY_RESOLVED` and note that real mode without a
+   configured wallet leaves jobs `PENDING`; with the optional `zcash-devtool` wallet configured the
+   background worker broadcasts real Testnet payouts and marks them `PAID` with real txids.
 6. **2:35–3:00 — Resolved public board + closing (`/`).** Reload `/`; show the resolved market
    card (Resolved YES, final pools, aggregate payout summary from
    `GET /api/markets/zec-above-100-2026/payouts/summary`, disabled Place Bet, `SIMULATED` badge).
@@ -749,31 +843,31 @@ No real ZEC is sent or received."** Repeat it at the close.
 
 | Requirement | Status (2026-12-20) | Action / evidence |
 | --- | --- | --- |
-| Working implementation with meaningful Zcash use | **MET for simulated demo** | Full simulated API + browser UI, 98 passing tests, browser smoke, G1/G3 checks, and clean-DB dry run passed; real lightwalletd adapter remains a stub, no on-chain transaction demonstrated, demo video missing |
+| Working implementation with meaningful Zcash use | **MET (simulated + real Testnet E2E)** | Full simulated API + browser UI, 102 passing tests, browser smoke, G1/G3 checks, clean-DB dry run, and funded canonical-Testnet deposit → auto-ingest → resolve → auto-payout E2E passed (txids in Section 3); demo video still missing |
 | Public GitHub repo accessible to judges | **PARTIAL** | Remote is `https://github.com/cbetaXXX/zpoly.git`; Batch 3 commit `cddd3bc` is pushed; T034–T037 updates are uncommitted and final commit/tag/push plus judge access verification remain (T039) |
 | Root `README.md` with setup, testing, limitations, attribution | **MET except final placeholders** | Sections 1–11 reviewed for T034–T035; commands verified; team role and Telegram demo link remain for T039 |
 | Team names and roles | **PARTIAL** | One member listed; role and any teammates to confirm; no private contact details |
 | One primary challenge selected | **MET** | Category I — Payments, Finance & Commerce (prediction/settlement payment flow; confirm on form at T040) |
 | Project license | **MET** | GPL-3.0 in `LICENSE` and README |
 | Problem, audience, what works now, main use case | **MET in docs** | Sections 2–3; "what works now" matches the runnable simulated app |
-| Zcash integration: tools, network, guarantees, trust, privacy | **MET in docs** | Section 3; memo/address/adapters/ingest/UI implemented and tested; no real lightwalletd or on-chain demo (disclosed) |
+| Zcash integration: tools, network, guarantees, trust, privacy | **MET in docs** | Section 3; memo/address/adapters/ingest/UI implemented and tested; optional `zcash-devtool` Testnet wallet adapter + auto payouts implemented with fake-CLI tests; funded live E2E pending (disclosed) |
 | Installation: prerequisites, dependencies, install commands | **MET** | `pip install -r requirements.txt` verified on Python 3.13.5 |
 | Running: configuration and run commands | **MET** | `uvicorn app.main:app --reload`, scripts, curl resolve, and browser UI verified |
-| Testing: commands, expected results, reproduction | **MET** | 98 offline tests pass incl. API/privacy/concurrency/timing; browser G1/G3 checks and clean-DB dry run passed and recorded |
-| Limitations: incomplete, known issues, trust, mocked parts | **MET in docs** | Section 9; honest about stub adapter, simulated payouts, no on-chain transaction, privacy tradeoffs |
-| Existing work, third-party code, AI assistance | **MET in docs** | Section 10; Batch 1–3 code/UI identified as AI-assisted; vendored MIT qrcode-generator disclosed |
-| Real vs. simulated transparency | **MET in docs** | Section 4; simulated-only demo, real adapter is a stub, no real payouts |
+| Testing: commands, expected results, reproduction | **MET** | 102 offline tests pass incl. API/privacy/concurrency/timing and fake-wallet ingest/payout tests; browser G1/G3 checks and clean-DB dry run passed and recorded |
+| Limitations: incomplete, known issues, trust, mocked parts | **MET in docs** | Section 9; honest about optional wallet/stub split, centralized custody, fee reserve, pending funded E2E, privacy tradeoffs |
+| Existing work, third-party code, AI assistance | **MET in docs** | Section 10; Batch 1–3 code/UI identified as AI-assisted; vendored MIT qrcode-generator disclosed; `zcash-devtool` is an optional external dev tool not committed |
+| Real vs. simulated transparency | **MET in docs** | Section 4; default demo simulated, optional Testnet wallet auto-payout mode documented with exact status/limits |
 | Demo video ≤3 minutes posted in Telegram submission topic | **NOT MET** | Not recorded; link placeholder above (T038) |
 | Website form completed and reference saved | **NOT DONE** | Team action at `https://buildz.cash/submit`; requires registration email, KZT phone, full commit hash, Telegram video link; do not put these in README (T040) |
-| Secrets/private contact details absent from public repo | **MET so far** | Only dummy dev tokens in `.env.example`; no `.env` present; `.env`, `data/`, SQLite files, and caches are untracked; never commit real secrets |
+| Secrets/private contact details absent from public repo | **MET so far** | Only dummy dev tokens in `.env.example`; local `.env`, `data/`, `tools/`, `wallet-data/`, SQLite files, identity/seed files, and caches are untracked/git-ignored; never commit real secrets |
 | Full final commit hash ready | **PENDING** | Last pushed `HEAD` is `cddd3bc`; T039 commits/tags/pushes and captures the final 40/64-char hash for the website form |
 
 ### Judging criteria — current honest coverage
 
 | Criterion | Weight | What exists now | Current assessment |
 | --- | --- | --- | --- |
-| Functionality | 30% | Working simulated API + browser UI, 98 passing tests, browser smoke, G1/G3 checks, clean-DB dry run; no demo video yet | **Good/Partial - working simulated product; real testnet and video missing** |
-| Use of Zcash | 25% | Memo parsing/address validation/adapters/ingest/UI bet builder implemented and tested; no real lightwalletd integration, live deposits stubbed; no on-chain transaction demonstrated | **Partial — core boundary + simulated demo, not real testnet** |
+| Functionality | 30% | Working simulated API + browser UI, 102 passing tests, browser smoke, G1/G3 checks, clean-DB dry run; optional Testnet wallet adapter with fake-CLI coverage; no demo video yet | **Good/Partial - working simulated product + optional testnet wallet; funded live E2E/video pending** |
+| Use of Zcash | 25% | Memo parsing/address validation/adapters/ingest/UI bet builder implemented and tested; optional local `zcash-devtool` Testnet wallet adapter with background sync + auto payouts; funded canonical-Testnet deposit/auto-payout E2E verified on-chain | **Good — real Testnet deposit + auto payout demonstrated; operator wallet still centralized/dev-tool** |
 | Usefulness & Creativity | 20% | Clear problem (private parimutuel prediction market) and audience; working simulated browser prototype | **Promising — real-world validation pending** |
 | Privacy & Security | 15% | Public allowlists, privacy canary tests, log redaction, token gates, fail-closed modes, admin-only queue tested; operator remains trusted | **Partial/Good — strong tests/docs, centralized trust** |
 | Code Quality & Documentation | 10% | Detailed docs, tested Batch 1–3 modules, API/DB/UI tests, honest limitations, recorded verification evidence | **Good — demo video and final submission steps pending** |

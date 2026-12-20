@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import hmac
 import logging
 import time
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Annotated, Any
@@ -41,7 +42,9 @@ from app.services.resolve import (
     get_public_payout_summary,
     resolve_market,
 )
+from app.services.wallet_worker import wallet_worker_loop
 from app.zcash_client import MemoError, MockZcashClient, build_zcash_client
+from app.zcash_wallet import DevtoolWallet
 
 load_dotenv()
 
@@ -128,7 +131,28 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 )
         finally:
             await conn.close()
-        yield
+
+        wallet = app.state.wallet
+        worker_task: asyncio.Task[None] | None = None
+        wakeup = asyncio.Event() if wallet is not None else None
+        app.state.wallet_wakeup = wakeup
+        if wallet is not None:
+            worker_task = asyncio.create_task(
+                wallet_worker_loop(
+                    resolved_settings.database_path,
+                    resolved_settings,
+                    app.state.zcash_client,
+                    wallet,
+                    wakeup,
+                )
+            )
+        try:
+            yield
+        finally:
+            if worker_task is not None:
+                worker_task.cancel()
+                with suppress(asyncio.CancelledError):
+                    await worker_task
 
     app = FastAPI(
         title="zpoly",
@@ -139,11 +163,23 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         lifespan=lifespan,
     )
     app.state.settings = resolved_settings
+    wallet: DevtoolWallet | None = None
+    if resolved_settings.zec_mode == "real" and resolved_settings.zcash_wallet_cli:
+        wallet = DevtoolWallet(
+            cli_path=resolved_settings.zcash_wallet_cli,
+            wallet_dir=resolved_settings.zcash_wallet_dir,
+            identity_path=resolved_settings.zcash_wallet_identity,
+            server=resolved_settings.zcash_wallet_server,
+            min_confirmations=resolved_settings.min_confirmations,
+        )
+    app.state.wallet = wallet
+    app.state.wallet_wakeup = None
     app.state.zcash_client = build_zcash_client(
         resolved_settings.zec_mode,
         resolved_settings.zec_network,
         lightwalletd_url=resolved_settings.lightwalletd_url,
         market_shielded_addr=resolved_settings.market_shielded_addr,
+        wallet=wallet,
     )
 
     # ------------------------------------------------------------------
@@ -280,12 +316,17 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def api_resolve_market(
         market_id: str,
         body: ResolveRequest,
+        request: Request,
         conn: DbConn,
         settings: SettingsDep,
         _admin: AdminGuard,
     ) -> dict[str, Any]:
         now = _server_now()
-        return await resolve_market(conn, market_id, body.outcome, settings.zec_mode, now=now)
+        result = await resolve_market(conn, market_id, body.outcome, settings.zec_mode, now=now)
+        wakeup = getattr(request.app.state, "wallet_wakeup", None)
+        if wakeup is not None:
+            wakeup.set()
+        return result
 
     @app.get("/api/admin/markets/{market_id}/payouts")
     async def api_admin_payout_queue(

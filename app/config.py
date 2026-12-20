@@ -43,6 +43,13 @@ class Settings:
     lightwalletd_url: str = ""
     recent_bets_limit: int = 10
     market_shielded_addr: str | None = None
+    zcash_wallet_cli: str = ""
+    zcash_wallet_dir: str = ""
+    zcash_wallet_identity: str = ""
+    zcash_wallet_server: str = "zecrocks"
+    zcash_auto_payouts: bool = True
+    zcash_wallet_poll_seconds: int = 20
+    zcash_payout_fee_reserve_zats: int = 100_000
 
     def __post_init__(self) -> None:
         if self.zec_mode not in ("simulated", "real"):
@@ -69,6 +76,37 @@ class Settings:
         if self.market_shielded_addr is not None:
             if not isinstance(self.market_shielded_addr, str) or not self.market_shielded_addr.strip():
                 raise ValueError("MARKET_SHIELDED_ADDR must be a non-empty string or unset")
+        if not isinstance(self.zcash_wallet_cli, str):
+            raise ValueError("ZCASH_WALLET_CLI must be a string")
+        if not isinstance(self.zcash_wallet_dir, str):
+            raise ValueError("ZCASH_WALLET_DIR must be a string")
+        if not isinstance(self.zcash_wallet_identity, str):
+            raise ValueError("ZCASH_WALLET_IDENTITY must be a string")
+        if not isinstance(self.zcash_wallet_server, str) or not self.zcash_wallet_server.strip():
+            raise ValueError("ZCASH_WALLET_SERVER must be a non-empty string")
+        if not isinstance(self.zcash_auto_payouts, bool):
+            raise ValueError("ZCASH_AUTO_PAYOUTS must be a boolean")
+        if (
+            isinstance(self.zcash_wallet_poll_seconds, bool)
+            or not isinstance(self.zcash_wallet_poll_seconds, int)
+            or self.zcash_wallet_poll_seconds < 1
+        ):
+            raise ValueError("ZCASH_WALLET_POLL_SECONDS must be an integer >= 1")
+        if (
+            isinstance(self.zcash_payout_fee_reserve_zats, bool)
+            or not isinstance(self.zcash_payout_fee_reserve_zats, int)
+            or self.zcash_payout_fee_reserve_zats < 0
+        ):
+            raise ValueError("ZCASH_PAYOUT_FEE_RESERVE_ZATS must be an integer >= 0")
+        if self.zcash_wallet_cli:
+            if self.zec_mode != "real":
+                raise ValueError("ZCASH_WALLET_CLI requires ZEC_MODE=real")
+            if not self.zcash_wallet_dir.strip():
+                raise ValueError("ZCASH_WALLET_DIR is required when ZCASH_WALLET_CLI is set")
+            if not self.zcash_wallet_identity.strip():
+                raise ValueError("ZCASH_WALLET_IDENTITY is required when ZCASH_WALLET_CLI is set")
+            if not self.market_shielded_addr:
+                raise ValueError("MARKET_SHIELDED_ADDR is required when ZCASH_WALLET_CLI is set")
 
     @property
     def enable_simulator_effective(self) -> bool:
@@ -100,4 +138,17 @@ class Settings:
             lightwalletd_url=os.getenv("LIGHTWALLETD_URL", "").strip(),
             recent_bets_limit=_parse_int(os.getenv("RECENT_BETS_LIMIT", "10"), "RECENT_BETS_LIMIT", minimum=1),
             market_shielded_addr=market_shielded_addr,
+            zcash_wallet_cli=os.getenv("ZCASH_WALLET_CLI", "").strip(),
+            zcash_wallet_dir=os.getenv("ZCASH_WALLET_DIR", "").strip(),
+            zcash_wallet_identity=os.getenv("ZCASH_WALLET_IDENTITY", "").strip(),
+            zcash_wallet_server=os.getenv("ZCASH_WALLET_SERVER", "zecrocks").strip(),
+            zcash_auto_payouts=_parse_bool(os.getenv("ZCASH_AUTO_PAYOUTS", "true"), "ZCASH_AUTO_PAYOUTS"),
+            zcash_wallet_poll_seconds=_parse_int(
+                os.getenv("ZCASH_WALLET_POLL_SECONDS", "20"), "ZCASH_WALLET_POLL_SECONDS", minimum=1
+            ),
+            zcash_payout_fee_reserve_zats=_parse_int(
+                os.getenv("ZCASH_PAYOUT_FEE_RESERVE_ZATS", "100000"),
+                "ZCASH_PAYOUT_FEE_RESERVE_ZATS",
+                minimum=0,
+            ),
         )

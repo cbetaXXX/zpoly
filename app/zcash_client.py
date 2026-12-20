@@ -274,11 +274,16 @@ class RealZcashClient(ZcashClient):
         lightwalletd_url: str = "",
         market_addresses: dict[str, str] | None = None,
         market_shielded_addr: str | None = None,
+        wallet: Any | None = None,
     ) -> None:
         super().__init__(network, market_shielded_addr=market_shielded_addr)
         self.lightwalletd_url = lightwalletd_url.strip()
         self._market_addresses = dict(market_addresses or {})
-        self.backend_status = "not_implemented" if not self.lightwalletd_url else "unavailable"
+        self.wallet = wallet
+        if wallet is not None:
+            self.backend_status = "ok"
+        else:
+            self.backend_status = "not_implemented" if not self.lightwalletd_url else "unavailable"
 
     def get_market_address(self, market_id: str) -> str:
         if self._market_shielded_addr is not None:
@@ -295,7 +300,19 @@ class RealZcashClient(ZcashClient):
         return address
 
     async def observe_deposits(self) -> list[ObservedDeposit]:
-        raise ZcashBackendUnavailable("RealZcashClient is not implemented in this MVP")
+        if self.wallet is None:
+            raise ZcashBackendUnavailable("RealZcashClient is not implemented in this MVP")
+        deposits = await self.wallet.observe_deposits()
+        return [
+            ObservedDeposit(
+                txid=deposit.txid,
+                confirmations=deposit.confirmations,
+                amount_zats=deposit.amount_zats,
+                memo=deposit.memo,
+                source="live",
+            )
+            for deposit in deposits
+        ]
 
 
 def build_zcash_client(
@@ -305,6 +322,7 @@ def build_zcash_client(
     lightwalletd_url: str = "",
     market_addresses: dict[str, str] | None = None,
     market_shielded_addr: str | None = None,
+    wallet: Any | None = None,
 ) -> ZcashClient:
     """Return the adapter for the explicitly configured mode."""
 
@@ -316,5 +334,6 @@ def build_zcash_client(
             lightwalletd_url=lightwalletd_url,
             market_addresses=market_addresses,
             market_shielded_addr=market_shielded_addr,
+            wallet=wallet,
         )
     raise ValueError("mode must be 'simulated' or 'real'")
