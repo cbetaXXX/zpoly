@@ -2,7 +2,7 @@
 
 > **Submission status (verified 2026-12-20): NOT READY TO SUBMIT YET.**
 > **T001–T037 are implemented and verified (37 of 40 tasks).** The simulated app runs end to end
-> (FastAPI API + single-page browser UI + local QR + CLI scripts), **91 offline tests pass**, the
+> (FastAPI API + single-page browser UI + local QR + CLI scripts), **98 offline tests pass**, the
 > G1 timing checks and G3 Tailwind-CDN-blocked fallback pass, and a clean-database checklist dry run
 > completed in **6.2 s** automated (limit 3:00). Remaining before submission: record and post the
 > ≤3-minute demo video (T038), fill final README placeholders and commit/tag/push (T039), and
@@ -80,7 +80,7 @@ prototype for testnet or simulated funds only, not a real-money gambling product
 **The simulated app is runnable end to end (API + browser UI + scripts).** `tasks.md` has **37 of
 40 tasks completed (T001–T037)** and 3 open (T038–T040: demo video, final placeholders/commit/tag/push,
 website form). A git-ignored Python 3.13.5 virtualenv (`.venv/`) was used for verification;
-`pytest -q` passes **91 tests**. Browser checks (Playwright + system Chrome) passed the public UI,
+`pytest -q` passes **98 tests**. Browser checks (Playwright + system Chrome) passed the public UI,
 QR decode/copy, modal simulator, CLI fixture, Admin / Demo resolve and payout queue, market
 creation/duplicate/filters, quick simulate, simulator-flag-off behavior, and Tailwind-CDN-blocked
 fallback.
@@ -92,7 +92,7 @@ fallback.
 | Batch 1 core: `app/db.py`, `app/models.py`, `app/zcash_client.py`, pure helpers in `app/services/pool.py` | Present |
 | Batch 2: `app/config.py`, `app/main.py` (8 JSON routes + `/`/`/admin`), `app/services/markets.py`, `ingest.py`, `resolve.py`, `scripts/seed.py`, `scripts/simulate_bet.py` | Present — verified live |
 | Batch 3: `static/index.html`, `static/app.js`, local `static/qr.js` (single page, Place Bet modal, Admin / Demo panel, inline-SVG QR) | Present — browser checks passed |
-| Tests (`tests/conftest.py`, `test_zcash_client.py`, `test_pool_math.py`, `test_api.py`, `test_privacy.py`) | Present — 91 passing |
+| Tests (`tests/conftest.py`, `test_zcash_client.py`, `test_pool_math.py`, `test_api.py`, `test_privacy.py`, `test_ingest_script.py`, `test_market_shielded_addr.py`) | Present - 98 passing |
 | Runnable local demo UI + API (simulated mode, local SQLite) | Present — clean-DB dry run and G1/G3 checks passed |
 | Demo video, final README placeholders, final commit/tag/push, website form | **Not done (T038–T040)** |
 
@@ -319,6 +319,8 @@ tests/test_zcash_client.py           # memo schema, address validation, adapters
 tests/test_pool_math.py              # pure math + DB resolution/replay/rounding/VOID/real mode/concurrency/timed 100-bet
 tests/test_api.py                    # public/admin routes, auth, simulate/ingest, resolve, settings, static shell
 tests/test_privacy.py                # public allowlists, canary absence, admin-only queue, log redaction, static assets
+tests/test_ingest_script.py          # unit tests for optional ingest_testnet_tx.py helper (no network)
+tests/test_market_shielded_addr.py   # fixture default vs MARKET_SHIELDED_ADDR override tests
 data/zpoly.db                     # runtime SQLite (git-ignored; created when the app runs)
 ```
 
@@ -455,6 +457,7 @@ You can also resolve from the Admin / Demo panel in `/admin`. A second identical
 | `RECENT_BETS_LIMIT` | `10` | Maximum number of newest public `recent_bets` entries | Read by `app/config.py` |
 | `MIN_CONFIRMATIONS` | `1` | Ingest calls below this confirmation count return `202 pending: true` without writing; no credit until met | Read by `app/config.py` |
 | `LIGHTWALLETD_URL` | empty | Reserved for the real adapter; empty means the real stub reports `not_implemented`; non-empty reports `unavailable`; unused by simulation | Reserved; real adapter not implemented |
+| `MARKET_SHIELDED_ADDR` | commented out (`# MARKET_SHIELDED_ADDR=utest1...`) | Optional live Testnet unified address; when set, validated with the existing Bech32m/HRP validator and returned as market `shielded_address` for new/seeded markets (Place Bet modal and ZIP-321 QR); unset keeps fixture addresses | Read by `app/config.py`; validated by `app/zcash_client.py` at client creation |
 | `ZEC_VIEWING_KEY` | commented out (`# ZEC_VIEWING_KEY=`) | Placeholder only; not consumed by MVP settings or the fail-closed real stub; never commit a real viewing key | Not used |
 
 Secrets and privacy: keep `.env` out of Git, use placeholders in docs and videos, and never put
@@ -472,7 +475,7 @@ responses never echo request bodies or sensitive inputs. JSON responses carry
 | 2 | `GET` | `/admin` | Public shell, no data | Same page with Admin / Demo panel auto-expanded |
 | 3 | `GET` | `/api/markets` | Public | `mode`, `simulator_enabled`, `server_time`, and markets with aggregate pools, probabilities, multipliers |
 | 4 | `GET` | `/api/markets/{market_id}` | Public | One market plus capped `recent_bets` (`side`, `amount_zatoshi`, `created_at` only); `404` if missing |
-| 5 | `POST` | `/api/markets` | `X-Admin-Token` | Create an `OPEN` market (`201`); duplicate `409 MARKET_EXISTS`; invalid `422`; omitted `shielded_address` uses Mock fixture in simulated mode, required in real mode |
+| 5 | `POST` | `/api/markets` | `X-Admin-Token` | Create an `OPEN` market (`201`); duplicate `409 MARKET_EXISTS`; invalid `422`; omitted `shielded_address` uses `MARKET_SHIELDED_ADDR` if configured, else Mock fixture in simulated mode (required in real mode without override) |
 | 6 | `POST` | `/api/markets/{market_id}/resolve` | `X-Admin-Token` | Resolve `OPEN` market `YES`/`NO` once; integer payouts; `200` market + anonymized summary; replay `409 MARKET_ALREADY_RESOLVED` |
 | 7 | `GET` | `/api/markets/{market_id}/payouts/summary` | Public | `payout_summary: null` while `OPEN`; aggregate 8-field summary after resolution/VOID; no addresses or txids |
 | 8 | `GET` | `/api/admin/markets/{market_id}/payouts` | `X-Admin-Token` | Full payout queue with `payout_addr`, `payout_txid`, status, timestamps, `backend_status`; `409 MARKET_NOT_RESOLVED` while `OPEN`; admin only |
@@ -487,7 +490,7 @@ payout queue view, and a quick-simulate form (hidden when the effective simulato
 
 ### Current testing reality
 
-Batch 1–3 tests pass offline: **91 passed** with `pytest -q` (verified with
+Batch 1-3 tests pass offline: **98 passed** with `pytest -q` (verified with
 `.venv\Scripts\python.exe -m pytest -q`, Python 3.13.5, 1 existing Starlette TestClient
 deprecation warning). Coverage includes memo/address/adapter validation, pure and DB payout math,
 rounding dust, VOID, idempotent replay, concurrent deposits, deposit-vs-resolve race, timed
@@ -497,7 +500,7 @@ and static UI shell/asset checks.
 
 Final verification (T036/T037, 2026-12-20):
 
-- `pytest -q`: **91 passed** (3.5 s); `python -m compileall -q app scripts tests`: exit 0;
+- `pytest -q`: **98 passed** (6.3 s); `python -m compileall -q app scripts tests`: exit 0;
   `node --check static/app.js` and `node --check static/qr.js`: exit 0.
 - G1 (a) timed resolve of 100 accepted bets: **0.019 s** (limit < 1.0 s), measured by
   `tests/test_pool_math.py::test_timed_100_bet_resolution_under_one_second`.
@@ -535,7 +538,9 @@ Test files:
 - `tests/test_zcash_client.py` — memo parsing, strict Pydantic validation, address checks, adapters
 - `tests/test_pool_math.py` — pure payout/display math + DB resolution, rounding, VOID, real-mode pending, concurrency, timed 100-bet resolve
 - `tests/test_api.py` — public/admin routes, auth, simulate/ingest gating, resolve, settings, static shell
-- `tests/test_privacy.py` — public allowlists, canary absence, admin-only queue, log redaction, static assets
+- `tests/test_privacy.py` - public allowlists, canary absence, admin-only queue, log redaction, static assets
+- `tests/test_ingest_script.py` - optional ingest helper validation, token source, canonical payload, status output
+- `tests/test_market_shielded_addr.py` - default fixture address vs `MARKET_SHIELDED_ADDR` override and validation
 
 ### Verified expected results
 
@@ -574,7 +579,7 @@ Test files:
 
 ### Current submission gaps (T038–T040)
 
-- **Demo video and final submission package are missing.** The simulated app, 91 offline tests,
+- **Demo video and final submission package are missing.** The simulated app, 98 offline tests,
   browser smoke, G1/G3 checks, and dry run pass, but no ≤3-minute video has been recorded, final
   README placeholders (team role, Telegram demo link) are not filled, the final commit/tag/push has
   not been done, and the website submission form is not submitted.
@@ -744,7 +749,7 @@ No real ZEC is sent or received."** Repeat it at the close.
 
 | Requirement | Status (2026-12-20) | Action / evidence |
 | --- | --- | --- |
-| Working implementation with meaningful Zcash use | **MET for simulated demo** | Full simulated API + browser UI, 91 passing tests, browser smoke, G1/G3 checks, and clean-DB dry run passed; real lightwalletd adapter remains a stub, no on-chain transaction demonstrated, demo video missing |
+| Working implementation with meaningful Zcash use | **MET for simulated demo** | Full simulated API + browser UI, 98 passing tests, browser smoke, G1/G3 checks, and clean-DB dry run passed; real lightwalletd adapter remains a stub, no on-chain transaction demonstrated, demo video missing |
 | Public GitHub repo accessible to judges | **PARTIAL** | Remote is `https://github.com/cbetaXXX/zpoly.git`; Batch 3 commit `cddd3bc` is pushed; T034–T037 updates are uncommitted and final commit/tag/push plus judge access verification remain (T039) |
 | Root `README.md` with setup, testing, limitations, attribution | **MET except final placeholders** | Sections 1–11 reviewed for T034–T035; commands verified; team role and Telegram demo link remain for T039 |
 | Team names and roles | **PARTIAL** | One member listed; role and any teammates to confirm; no private contact details |
@@ -754,7 +759,7 @@ No real ZEC is sent or received."** Repeat it at the close.
 | Zcash integration: tools, network, guarantees, trust, privacy | **MET in docs** | Section 3; memo/address/adapters/ingest/UI implemented and tested; no real lightwalletd or on-chain demo (disclosed) |
 | Installation: prerequisites, dependencies, install commands | **MET** | `pip install -r requirements.txt` verified on Python 3.13.5 |
 | Running: configuration and run commands | **MET** | `uvicorn app.main:app --reload`, scripts, curl resolve, and browser UI verified |
-| Testing: commands, expected results, reproduction | **MET** | 91 offline tests pass incl. API/privacy/concurrency/timing; browser G1/G3 checks and clean-DB dry run passed and recorded |
+| Testing: commands, expected results, reproduction | **MET** | 98 offline tests pass incl. API/privacy/concurrency/timing; browser G1/G3 checks and clean-DB dry run passed and recorded |
 | Limitations: incomplete, known issues, trust, mocked parts | **MET in docs** | Section 9; honest about stub adapter, simulated payouts, no on-chain transaction, privacy tradeoffs |
 | Existing work, third-party code, AI assistance | **MET in docs** | Section 10; Batch 1–3 code/UI identified as AI-assisted; vendored MIT qrcode-generator disclosed |
 | Real vs. simulated transparency | **MET in docs** | Section 4; simulated-only demo, real adapter is a stub, no real payouts |
@@ -767,7 +772,7 @@ No real ZEC is sent or received."** Repeat it at the close.
 
 | Criterion | Weight | What exists now | Current assessment |
 | --- | --- | --- | --- |
-| Functionality | 30% | Working simulated API + browser UI, 91 passing tests, browser smoke, G1/G3 checks, clean-DB dry run; no demo video yet | **Good/Partial — working simulated product; real testnet and video missing** |
+| Functionality | 30% | Working simulated API + browser UI, 98 passing tests, browser smoke, G1/G3 checks, clean-DB dry run; no demo video yet | **Good/Partial - working simulated product; real testnet and video missing** |
 | Use of Zcash | 25% | Memo parsing/address validation/adapters/ingest/UI bet builder implemented and tested; no real lightwalletd integration, live deposits stubbed; no on-chain transaction demonstrated | **Partial — core boundary + simulated demo, not real testnet** |
 | Usefulness & Creativity | 20% | Clear problem (private parimutuel prediction market) and audience; working simulated browser prototype | **Promising — real-world validation pending** |
 | Privacy & Security | 15% | Public allowlists, privacy canary tests, log redaction, token gates, fail-closed modes, admin-only queue tested; operator remains trusted | **Partial/Good — strong tests/docs, centralized trust** |

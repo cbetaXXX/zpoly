@@ -42,6 +42,7 @@ class Settings:
     min_confirmations: int = 1
     lightwalletd_url: str = ""
     recent_bets_limit: int = 10
+    market_shielded_addr: str | None = None
 
     def __post_init__(self) -> None:
         if self.zec_mode not in ("simulated", "real"):
@@ -65,6 +66,9 @@ class Settings:
             raise ValueError("MIN_CONFIRMATIONS must be an integer >= 1")
         if isinstance(self.recent_bets_limit, bool) or not isinstance(self.recent_bets_limit, int) or self.recent_bets_limit < 1:
             raise ValueError("RECENT_BETS_LIMIT must be an integer >= 1")
+        if self.market_shielded_addr is not None:
+            if not isinstance(self.market_shielded_addr, str) or not self.market_shielded_addr.strip():
+                raise ValueError("MARKET_SHIELDED_ADDR must be a non-empty string or unset")
 
     @property
     def enable_simulator_effective(self) -> bool:
@@ -83,6 +87,7 @@ class Settings:
         """Build settings from environment variables (after load_dotenv)."""
 
         mode = os.getenv("ZEC_MODE", "simulated").strip().lower()
+        market_shielded_addr = os.getenv("MARKET_SHIELDED_ADDR", "").strip() or None
         return cls(
             zec_mode=mode,  # type: ignore[arg-type]
             zec_network=os.getenv("ZEC_NETWORK", "testnet").strip().lower(),
@@ -94,4 +99,5 @@ class Settings:
             min_confirmations=_parse_int(os.getenv("MIN_CONFIRMATIONS", "1"), "MIN_CONFIRMATIONS", minimum=1),
             lightwalletd_url=os.getenv("LIGHTWALLETD_URL", "").strip(),
             recent_bets_limit=_parse_int(os.getenv("RECENT_BETS_LIMIT", "10"), "RECENT_BETS_LIMIT", minimum=1),
+            market_shielded_addr=market_shielded_addr,
         )

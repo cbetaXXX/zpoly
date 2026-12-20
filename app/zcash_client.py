@@ -119,11 +119,24 @@ def _bech32m_hrp(address: object) -> str | None:
 class ZcashClient(ABC):
     """Single Zcash boundary. Memo parsing and address checks are shared by all adapters."""
 
-    def __init__(self, network: str = "testnet") -> None:
+    def __init__(self, network: str = "testnet", *, market_shielded_addr: str | None = None) -> None:
         if network not in _NETWORK_HRP:
             raise ValueError("network must be 'testnet' or 'mainnet'")
         self.network = network
         self._hrp = _NETWORK_HRP[network]
+        self._market_shielded_addr: str | None = None
+        if market_shielded_addr is not None:
+            if not self.validate_shielded_address(market_shielded_addr):
+                raise ValueError(
+                    "MARKET_SHIELDED_ADDR must be a valid shielded address for the configured network"
+                )
+            self._market_shielded_addr = market_shielded_addr
+
+    @property
+    def market_shielded_addr(self) -> str | None:
+        """Optional configured market receiving address (validated on construction)."""
+
+        return self._market_shielded_addr
 
     def validate_shielded_address(self, address: str) -> bool:
         """True only for a valid Bech32m address with the configured network HRP."""
@@ -214,6 +227,8 @@ class MockZcashClient(ZcashClient):
     """Deterministic simulated adapter for demos and tests."""
 
     def get_market_address(self, market_id: str) -> str:
+        if self._market_shielded_addr is not None:
+            return self._market_shielded_addr
         if market_id in FIXTURE_MARKET_ADDRESSES:
             return FIXTURE_MARKET_ADDRESSES[market_id]
         return FIXTURE_MARKET_ADDRESSES["__default__"]
@@ -258,13 +273,16 @@ class RealZcashClient(ZcashClient):
         *,
         lightwalletd_url: str = "",
         market_addresses: dict[str, str] | None = None,
+        market_shielded_addr: str | None = None,
     ) -> None:
-        super().__init__(network)
+        super().__init__(network, market_shielded_addr=market_shielded_addr)
         self.lightwalletd_url = lightwalletd_url.strip()
         self._market_addresses = dict(market_addresses or {})
         self.backend_status = "not_implemented" if not self.lightwalletd_url else "unavailable"
 
     def get_market_address(self, market_id: str) -> str:
+        if self._market_shielded_addr is not None:
+            return self._market_shielded_addr
         address = self._market_addresses.get(market_id)
         if not address:
             raise ZcashBackendUnavailable(
@@ -286,15 +304,17 @@ def build_zcash_client(
     *,
     lightwalletd_url: str = "",
     market_addresses: dict[str, str] | None = None,
+    market_shielded_addr: str | None = None,
 ) -> ZcashClient:
     """Return the adapter for the explicitly configured mode."""
 
     if mode == "simulated":
-        return MockZcashClient(network)
+        return MockZcashClient(network, market_shielded_addr=market_shielded_addr)
     if mode == "real":
         return RealZcashClient(
             network,
             lightwalletd_url=lightwalletd_url,
             market_addresses=market_addresses,
+            market_shielded_addr=market_shielded_addr,
         )
     raise ValueError("mode must be 'simulated' or 'real'")

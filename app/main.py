@@ -143,6 +143,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         resolved_settings.zec_mode,
         resolved_settings.zec_network,
         lightwalletd_url=resolved_settings.lightwalletd_url,
+        market_shielded_addr=resolved_settings.market_shielded_addr,
     )
 
     # ------------------------------------------------------------------
