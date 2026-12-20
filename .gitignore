@@ -21,3 +21,6 @@ htmlcov/
 # Local testnet wallet tooling, binaries, and wallet data (never commit keys/seeds)
 tools/
 wallet-data/
+
+# Local demo media (posted to Telegram separately; not committed)
+zpoly_demo_final.mp4

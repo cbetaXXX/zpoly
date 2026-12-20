@@ -1,12 +1,14 @@
 # zpoly — Private Parimutuel Prediction Market on Zcash
 
-> **Submission status (verified 2026-12-20): NOT READY TO SUBMIT YET.**
-> **T001–T037 are implemented and verified (37 of 40 tasks).** The simulated app runs end to end
-> (FastAPI API + single-page browser UI + local QR + CLI scripts), **102 offline tests pass**, the
-> G1 timing checks and G3 Tailwind-CDN-blocked fallback pass, and a clean-database checklist dry run
-> completed in **6.2 s** automated (limit 3:00). Remaining before submission: record and post the
-> ≤3-minute demo video (T038), fill final README placeholders and commit/tag/push (T039), and
-> submit the website form (T040). No demo video exists yet.
+> **Submission status (verified 2026-12-20): T001–T039 complete; final commit, tag `submission`, and push complete; website form (T040) remains.**
+> **T001–T039 are completed (39 of 40 tasks).** The simulated app and optional real Testnet wallet
+> mode run end to end (FastAPI API + single-page browser UI + local QR + CLI scripts + background
+> deposit poller/auto payouts), **102 offline tests pass**, the G1/G3 checks pass, and a funded
+> canonical Testnet E2E (deposit → auto-ingest → resolve → auto-payout) was verified on-chain. The
+> ≤3-minute real-Testnet demo video was recorded locally (`zpoly_demo_final.mp4`, 2:54, git-ignored
+> and not committed) and posted to Telegram on 2026-12-20:
+> <https://t.me/zcashkz/595/1728>. Remaining: submit the website form (T040) with the final commit
+> hash and video link.
 
 - **Event**: Zcash Build Weekend Kazakhstan (December 19–20, 2026; deadline 2026-12-20 23:59 UTC+5)
 - **Category**: **Category I — Payments, Finance & Commerce** ("Improve how people pay, earn, sell,
@@ -15,23 +17,24 @@
   payout queue. All ZEC in the demo is testnet or simulated; this is not a real-money gambling
   product.
 - **License**: GNU General Public License v3.0 (GPL-3.0), see [`LICENSE`](./LICENSE)
-- **Repository remote**: `https://github.com/cbetaXXX/zpoly.git` (configured as `origin`; public /
-  judge access has not been independently verified)
+- **Repository remote**: `https://github.com/cbetaXXX/zpoly.git` (configured as `origin`; public
+  GitHub page verified accessible HTTP 200 on 2026-12-20; final commit tagged `submission` and pushed)
 - **Application URL**: not deployed; localhost demo only at `http://127.0.0.1:8000/` (`/admin` for
   the admin view)
 - **Submission commit**: the final 40- or 64-character commit hash is recorded in the website
-  submission form and is intentionally not embedded here. Last pushed baseline: `cddd3bc`
-  (Batch 3 UI, tests, and docs); earlier commits `e80737b` (Batch 1–2 API/services/scripts/tests)
-  and `0a33afc` (docs/config). The initial commit `145f2af` contained only `LICENSE`.
+  submission form and is intentionally not embedded here. Last pushed baseline: `b969480`
+  (optional Testnet wallet auto-ingest/payout worker); earlier commits `dde26aa`
+  (`MARKET_SHIELDED_ADDR`), `e931ee3` (ingest helper), `247e3c9` (terminal UI + rename),
+  `cddd3bc` (single-page UI), `e80737b` (API/services/tests), `0a33afc` (docs/config). The initial
+  commit `145f2af` contained only `LICENSE`.
 
 ## 1. Team
 
 | Name | Role | Public handle |
 | --- | --- | --- |
-| Тулегенов Султанторе | `[TO CONFIRM BEFORE SUBMISSION: role]` | `@cbetaXXX` |
+| Tulegenov Sultantore | Fullstack developer | `@cbetaXXX` |
 
-- Add every confirmed teammate's name and role here before submission (maximum four members; each
-  person must register separately on Luma).
+- Solo participant; no teammates.
 - Do not put phone numbers or email addresses in this README; those belong only in the official
   submission form.
 
@@ -72,18 +75,22 @@ prototype for testnet or simulated funds only, not a real-money gambling product
    `POST /api/markets/{id}/resolve`). The backend computes each winning bet's payout with integer
    floor division, records payout rows aggregated per payout address, keeps rounding dust
    unallocated, and returns an anonymized aggregate payout summary. Simulated mode marks jobs
-   `SIMULATED_PAID` with synthetic references; real mode leaves jobs `PENDING` and never
-   broadcasts a payout.
+   `SIMULATED_PAID` with synthetic references; real mode without a configured wallet CLI leaves
+   jobs `PENDING`, while real mode with the optional `zcash-devtool` wallet and auto payouts on
+   broadcasts real Testnet payouts and marks jobs `PAID` with real txids.
 
 ### What works now?
 
-**The simulated app is runnable end to end (API + browser UI + scripts).** `tasks.md` has **37 of
-40 tasks completed (T001–T037)** and 3 open (T038–T040: demo video, final placeholders/commit/tag/push,
-website form). A git-ignored Python 3.13.5 virtualenv (`.venv/`) was used for verification;
-`pytest -q` passes **102 tests**. Browser checks (Playwright + system Chrome) passed the public UI,
-QR decode/copy, modal simulator, CLI fixture, Admin / Demo resolve and payout queue, market
-creation/duplicate/filters, quick simulate, simulator-flag-off behavior, and Tailwind-CDN-blocked
-fallback.
+**The simulated app and optional real Testnet wallet mode run end to end (API + browser UI +
+scripts + background deposit poller/auto payouts).** `tasks.md` has **39 of 40 tasks completed
+(T001–T039)** and 1 open (T040: website form). A git-ignored Python
+3.13.5 virtualenv (`.venv/`) was used for verification; `pytest -q` passes **102 tests**. Browser
+checks (Playwright + system Chrome) passed the public UI, QR decode/copy, modal simulator, CLI
+fixture, Admin / Demo resolve and payout queue, market creation/duplicate/filters, quick simulate,
+simulator-flag-off behavior, and Tailwind-CDN-blocked fallback. On canonical Testnet NU8, a real
+shielded deposit with zpoly memo was auto-ingested and the background worker auto-paid the resolved
+market with a real Testnet txid (evidence in Sections 3 and 8). The 2:54 real-Testnet demo video
+is posted at <https://t.me/zcashkz/595/1728> (local file git-ignored, not committed).
 
 | Item | Current status |
 | --- | --- |
@@ -93,8 +100,11 @@ fallback.
 | Batch 2: `app/config.py`, `app/main.py` (8 JSON routes + `/`/`/admin`), `app/services/markets.py`, `ingest.py`, `resolve.py`, `scripts/seed.py`, `scripts/simulate_bet.py` | Present — verified live |
 | Batch 3: `static/index.html`, `static/app.js`, local `static/qr.js` (single page, Place Bet modal, Admin / Demo panel, inline-SVG QR) | Present — browser checks passed |
 | Tests (`tests/conftest.py`, `test_zcash_client.py`, `test_pool_math.py`, `test_api.py`, `test_privacy.py`, `test_ingest_script.py`, `test_market_shielded_addr.py`, `test_wallet_integration.py`) | Present - 102 passing |
-| Runnable local demo UI + API (simulated mode, local SQLite) | Present — clean-DB dry run and G1/G3 checks passed |
-| Demo video, final README placeholders, final commit/tag/push, website form | **Not done (T038–T040)** |
+| Optional real Testnet wallet adapter (`app/zcash_wallet.py`, `app/services/wallet_worker.py`, `PAID` migration) | Present — `zcash-devtool` init/sync verified; funded Testnet deposit + auto-payout E2E passed |
+| Runnable local demo UI + API (simulated mode; optional real Testnet via `.env.real` + `--env-file`) | Present — clean-DB dry run, G1/G3 checks, and real Testnet E2E passed |
+| Demo video (recorded 2:54, posted to Telegram) | Present — <https://t.me/zcashkz/595/1728> (local `.mp4` git-ignored, not committed) |
+| Final commit, tag `submission`, push | **Done (T039)** |
+| Website form submission | **Not done (T040)** |
 
 ### Architecture
 
@@ -124,7 +134,8 @@ Wallet (testnet utest1... address + encrypted JSON memo <=512 bytes)
      or POST /api/dev/simulate-bet (simulated mode + ENABLE_SIMULATOR=true)
   -> parse_memo validation -> ingest_bet (unique txid, OPEN market, atomic pool update)
   -> admin resolve -> compute_payout_plan -> payouts rows
-     (SIMULATED_PAID with synthetic payout_txid, or PENDING in real mode)
+     (SIMULATED_PAID with synthetic payout_txid; PENDING in real stub mode;
+      PAID with real testnet payout_txid when the optional wallet worker is configured)
 ```
 
 ### Stack
@@ -303,7 +314,7 @@ LICENSE                              # GNU GPL v3.0
 constitution.md                      # v2.0.0 (amended 2026-12-20)
 spec.md
 plan.md
-tasks.md                             # 40 tasks; 37 complete (T001-T037), 3 open (T038-T040)
+tasks.md                             # 40 tasks; 39 complete (T001-T039), 1 open (T040)
 .specify/feature.json                # points to specs/001-zpoly-mvp
 .specify/memory/constitution.md      # mirror of constitution.md
 specs/001-zpoly-mvp/spec.md
@@ -341,8 +352,9 @@ tools/                            # local zcash-devtool.exe (git-ignored; not co
 wallet-data/                      # local testnet wallet dir, identity file, and DBs (git-ignored)
 ```
 
-There is no `.env` in the checkout; `.env`, `.env.*` (except `.env.example`), `data/`, SQLite
-files, caches, and `.venv/` are git-ignored. Runtime files are not tracked.
+Tracked files are listed above. Local-only/git-ignored paths include `.env`, `.env.real`,
+`.env.*` (except `.env.example`), `data/`, SQLite files, `tools/`, `wallet-data/`,
+`zpoly_demo_final.mp4`, caches, and `.venv/`. None of these are in Git.
 
 ## 6. Installation
 
@@ -354,8 +366,8 @@ files, caches, and `.venv/` are git-ignored. Runtime files are not tracked.
   inline fallback CSS so core flows work when the CDN is blocked.
 - No Node.js, npm, Docker, PostgreSQL, or Redis is required to run the app. (Playwright/browser
   checks used only a temporary external test harness, not runtime dependencies.)
-- A Zcash testnet wallet only if manually testing real testnet payments later; not needed for
-  simulated mode.
+- A Zcash Testnet wallet (or the optional local `zcash-devtool` wallet) only for the optional
+  real Testnet mode; not needed for the simulated default/tests.
 
 ### Dependencies (`requirements.txt`, pinned)
 
@@ -655,25 +667,23 @@ Live Testnet E2E evidence (2026-12-20, canonical Nu8 chain, `testnet.zec.rocks:4
    payout queue, then verify a second resolve returns `409`.
 5. Inspect public API responses and DOM: no `payout_addr`, `txid`, or memo; `recent_bets` and
    public payout summary contain only their allowlisted fields.
-6. Run `pytest -q`; record the demo video after T038.
+6. Run `pytest -q`; the recorded real-Testnet demo video is posted at
+   <https://t.me/zcashkz/595/1728> (local `zpoly_demo_final.mp4` is git-ignored and not
+   committed).
 
 ## 9. Known Limitations & Roadmap
 
-### Current submission gaps (T038–T040)
+### Current submission gap (T040)
 
-- **Demo video and final submission package are missing.** The simulated app, 102 offline tests,
-  browser smoke, G1/G3 checks, and dry run pass, but no ≤3-minute video has been recorded, final
-  README placeholders (team role, Telegram demo link) are not filled, the final commit/tag/push has
-  not been done, and the website submission form is not submitted.
-- **Latest wallet/verification updates are in the working tree.** Last pushed baseline is
-  `dde26aa`; the optional Testnet wallet adapter, auto-payout worker, docs, and fake-CLI tests are
-  uncommitted and will be included in the final T039 commit/tag/push together with the video link
-  and placeholders.
-- **Real Testnet E2E verified, with operational caveats.** A funded canonical-Testnet deposit →
-  auto-ingest → resolve → auto-payout round trip passed on NU8 (deposit/ payout txids in Section 3
-  and Section 8). The local wallet (`tools/`, `wallet-data/`) is gitignored; funding comes from
-  Testnet TAZ only, and the operator wallet must keep an extra fee reserve and remain online for
-  background polling/payouts.
+- **Website submission form remains.** All repo work is finalized: T001-T039 complete, README
+  placeholders resolved (Tulegenov Sultantore - Fullstack developer, solo; Telegram video link;
+  localhost-only application URL), all four mirrors byte-identical, 102 offline tests pass, and
+  the funded real Testnet E2E is verified on-chain. The final commit is tagged `submission` and
+  pushed to `origin`; its full hash is captured for the website form and intentionally not
+  embedded here. T040 requires submitting <https://buildz.cash/submit> with that hash and
+  <https://t.me/zcashkz/595/1728>, then saving the submission confirmation/reference.
+- **Local-only assets stay ignored:** `zpoly_demo_final.mp4`, `.env.real`, `tools/`,
+  `wallet-data/`, and `data/` are git-ignored and not committed.
 
 ### Design and Zcash limitations (even after implementation)
 
@@ -745,14 +755,17 @@ Live Testnet E2E evidence (2026-12-20, canonical Nu8 chain, `testnet.zec.rocks:4
   `scripts/seed.py`, `scripts/simulate_bet.py`, `tests/*`), and Batch 3 UI (`static/index.html`,
   `static/app.js`, local `static/qr.js`, with the MIT-licensed qrcode-generator vendored inside
   `qr.js`).
-- Demo video, final README placeholders, final commit/tag/push, and website form are still to be
-  completed and must be accurately described here before submission.
+- The optional real Testnet wallet adapter (`app/zcash_wallet.py`,
+  `app/services/wallet_worker.py`, `PAID` payout migration), the 2:54 real-Testnet demo video
+  (posted at <https://t.me/zcashkz/595/1728>; local `.mp4` git-ignored), and T034-T038
+  verification/docs were completed during Build Weekend. The final T039 commit, tag `submission`,
+  and push are complete; the website form (T040) remains.
 
 ### AI assistance disclosure
 
 Significant AI assistance was used for the specification, architecture/planning, task breakdown,
-documentation, Batch 1–3 code/UI/tests, and T034–T037 verification in this repository (OpenCode
-coding agent). The team must review every artifact, be able to explain the implementation, and
+documentation, Batch 1–3 code/UI/tests, the optional Testnet wallet adapter, and T034–T038
+verification/docs in this repository (OpenCode coding agent). The team must review every artifact, be able to explain the implementation, and
 disclose any AI-generated application code added later. Do not submit code or claims the team
 cannot explain or demonstrate.
 
@@ -772,105 +785,107 @@ vendored locally into `static/qr.js`; no external QR service is used.
 | httpx | TestClient transport | BSD-3-Clause | Installed test dependency (`0.28.1`) |
 | Tailwind CSS (CDN) | Single-page styling | MIT | CDN script at runtime; no build step; inline fallback CSS included |
 | Local QR encoder in `static/qr.js` (`qrcode-generator` by Kazuhiko Arase, Copyright (c) 2009 Kazuhiko Arase) | Local ZIP-321 QR SVG | MIT | Vendored in `static/qr.js`; copyright/license header preserved; no network calls |
+| `zcash-devtool` (external local CLI; not committed) | Optional Testnet wallet sync, memo reading, and shielded payout broadcast | MIT OR Apache-2.0 | Built locally into git-ignored `tools/`; `wallet-data/` and identity files git-ignored; not vendored in repo |
 | ZIP-321 specification / Zcash protocol docs | Payment URI format and memo rules | Reference only | Consulted; no code copied |
 
 Project license: **GPL-3.0** (`LICENSE`). Keep the license notice and the vendored library license
 header intact.
 
-## 11. Demo Video Plan (≤ 3 minutes) & Submission Readiness
+## 11. Demo Video & Submission Readiness
 
 ### Demo video
 
-- **Status:** Not recorded. Required maximum length: 3 minutes, with readable screen content and
-  audible explanation. Show one use case from start to finish and working Zcash-related
-  functionality; all ZEC in the demo is simulated, so say so explicitly.
-- **Telegram submission link:** `[TO ADD AFTER POSTING IN https://t.me/zcashkz/595]`
-- **Ready to record:** the simulated app passes the browser smoke, G1/G3 checks, and clean-DB
-  dry run. Fill the Telegram link and README placeholders in T038–T039.
+- **Status:** Recorded and posted. Local file `zpoly_demo_final.mp4` (2:54 / 173.7 s, 13.17 MB)
+  is git-ignored and not committed. Recorded scenario: **real Zcash Testnet (NU8)**, not a
+  simulated run; all funds are Testnet TAZ with no real value.
+- **Telegram submission link:** <https://t.me/zcashkz/595/1728> (posted in the Telegram Submission
+  topic <https://t.me/zcashkz/595> on 2026-12-20).
+- **Content:** real Testnet mode (`REAL MODE` badge), Place Bet shielded address + canonical JSON
+  memo + local inline-SVG QR, real shielded TAZ deposit with zpoly memo, background wallet poller
+  auto-ingest, private public `recent_bets` allowlist, admin resolve, automatic Testnet payout
+  broadcast (`PENDING` -> `PAID` with real txid), aggregate public payout summary, and the
+  FROST/decentralized-oracle roadmap close.
 
-**Say aloud (and keep the `SIMULATED` badge visible): "All demo bets and payouts are simulated.
-No real ZEC is sent or received."** Repeat it at the close.
+**Say aloud (and show on screen): "All funds in this demo are Zcash Testnet TAZ and have no real
+value."** Repeat the disclosure at the close.
 
-#### 3-minute demo checklist (≤180 s total)
+#### 3-minute real-Testnet demo checklist (<=180 s total)
 
-1. **0:00–0:20 — Public board (`/`).** Open `/` with a clean DB. Point out the `SIMULATED` badge,
-   three seeded markets (Astana weather, KZ rate, ZEC price), pools, probabilities, multipliers,
-   and countdown. Cards load from `GET /api/markets` and poll every 4 s (within 5 s).
-2. **0:20–0:55 — Place Bet modal (public `/`).** Click Place Bet on the ZEC market, pick YES,
+1. **0:00-0:20 - Public board (`/`).** Open `/` in `ZEC_MODE=real` with the three seeded markets
+   using the configured Testnet unified address. Point out `REAL MODE`, pools, probabilities,
+   multipliers, and countdown; state that this is Testnet TAZ with no real value. Cards load from
+   `GET /api/markets` and poll every 4 s (within 5 s).
+2. **0:20-0:55 - Place Bet modal (public `/`).** Click Place Bet on the ZEC market, pick YES,
    enter a testnet `utest1...` payout address and optional amount. Show the market shielded
-   address, exact JSON memo, copy buttons, and inline-SVG QR; explain the amount is optional and
-   never part of the memo. (Client-side builder only; wallet payment would use the ZIP-321 URI,
-   while simulated submission calls `POST /api/dev/simulate-bet`.)
-3. **0:55–1:30 — Fixture simulate (terminal + public `/`).** Run
-   `python scripts/simulate_bet.py --market-id zec-above-100-2026` (5 bets to
-   `POST /api/dev/simulate-bet`). Show the card updating through `GET /api/markets` to YES 1.50 /
-   NO 0.60 / total 2.10 ZEC, 71.43% / 28.57%, 1.40x / 3.50x. Optional: quick-simulate in the
-   Admin / Demo panel (`POST /api/dev/simulate-bet`).
-4. **1:30–1:55 — Privacy check (public detail + DevTools Network).** Open Activity/detail; show
-   `GET /api/markets/zec-above-100-2026` returning only `recent_bets` fields `side`,
-   `amount_zatoshi`, `created_at`, and `GET /api/markets/zec-above-100-2026/payouts/summary`
-   returning `payout_summary: null` while `OPEN`. Confirm no payout addresses, txids, or memos in
-   the public DOM/network.
-5. **1:55–2:35 — Admin / Demo panel (`/admin` or expanded panel on `/`).** Enter the admin token
-   (in-memory only), resolve YES (`POST /api/markets/zec-above-100-2026/resolve` with
-   `X-Admin-Token`). Show summary: 2 payout jobs, 2 simulated tx, 2.10 ZEC distributed
-   (simulated), 0 pending, dust 0 zats. Open the token-gated payout queue
-   (`GET /api/admin/markets/zec-above-100-2026/payouts`): two 1.05 ZEC `SIMULATED_PAID` rows. Show
-   that a replay resolve returns `409 MARKET_ALREADY_RESOLVED` and note that real mode without a
-   configured wallet leaves jobs `PENDING`; with the optional `zcash-devtool` wallet configured the
-   background worker broadcasts real Testnet payouts and marks them `PAID` with real txids.
-6. **2:35–3:00 — Resolved public board + closing (`/`).** Reload `/`; show the resolved market
-   card (Resolved YES, final pools, aggregate payout summary from
-   `GET /api/markets/zec-above-100-2026/payouts/summary`, disabled Place Bet, `SIMULATED` badge).
-   Close with the FROST t-of-n threshold multisig + decentralized oracle roadmap and repeat that
-   all demo bets and payouts are simulated.
+   address, exact JSON memo, copy buttons, and locally generated inline-SVG QR; explain amount is
+   optional and never part of the memo.
+3. **0:55-1:30 - Real Testnet deposit + auto-ingest.** Send the real shielded TAZ transaction with
+   the generated zpoly memo from a funded Testnet wallet (or the local bettor wallet). Show the
+   txid/mempool/confirmation; the background `zcash-devtool` poller syncs, validates the memo, and
+   ingests the confirmed deposit (`confirmations >= MIN_CONFIRMATIONS`) through the wallet ingest
+   pipeline. The card updates to the credited YES/NO pools and `recent_bets`.
+4. **1:30-1:55 - Privacy check (public detail + DevTools Network).** Open Activity/detail; show
+   `GET /api/markets/{id}` returning only `recent_bets` fields `side`, `amount_zatoshi`,
+   `created_at`, and `GET /api/markets/{id}/payouts/summary` returning `payout_summary: null` while
+   `OPEN`. Confirm no payout addresses, txids, or memos appear in public DOM/network.
+5. **1:55-2:35 - Admin / Demo panel (`/admin` or expanded panel on `/`).** Enter the admin token
+   (in-memory only), resolve YES (`POST /api/markets/{id}/resolve` with `X-Admin-Token`). Show the
+   payout summary transitioning from `PENDING` to `PAID`; the background payout worker broadcasts
+   the real Testnet payout and stores the real txid. Open the token-gated payout queue
+   (`GET /api/admin/markets/{id}/payouts`): real Testnet payout row with payout address, amount,
+   `PAID` status, and txid. Note a replay resolve returns `409 MARKET_ALREADY_RESOLVED`.
+6. **2:35-3:00 - Resolved public board + closing (`/`).** Reload `/`; show the resolved card,
+   final pools, aggregate payout summary (`distributed_tx_count`, `total_distributed_zatoshi`,
+   0 pending), disabled Place Bet, and `REAL MODE` badge. Close with the FROST t-of-n threshold
+   multisig + decentralized oracle roadmap and repeat that all funds are Testnet TAZ with no real
+   value.
 
-### Remaining placeholders for T038–T040
+Simulated mode remains available for offline development/tests with the `SIMULATED` badge and the
+2.10 ZEC fixture (`scripts/simulate_bet.py`); any simulated run must be labeled simulated.
 
-- **T038**: record and post the ≤3-minute video in `https://t.me/zcashkz/595`; capture the actual
-  Telegram message link.
-- **T039**:
-  - team role: `[TO CONFIRM BEFORE SUBMISSION: role]` in Section 1; add any confirmed teammates;
-  - Telegram demo-video link: `[TO ADD AFTER POSTING IN https://t.me/zcashkz/595]`;
-  - application URL: confirm "not deployed; localhost demo only" (already stated above);
-  - sync mirrors, mark T038–T039 complete, commit, tag `submission`, push `main` and tags, verify
-    remote, capture full commit hash for the form (do not embed the final commit's own hash in
-    README).
-- **T040**: submit the website form at `https://buildz.cash/submit` with the full commit hash and
-  Telegram video link; save the submission reference.
+### Remaining item for T040
+
+- **T039 complete:** README placeholders resolved (role: Fullstack developer, solo; Telegram
+  video link <https://t.me/zcashkz/595/1728>; localhost-only application URL; final commit hash
+  intentionally not embedded), all four doc mirrors synced, final commit created, tag
+  `submission` pushed to `origin`; full hash captured for the form. Never commit
+  `zpoly_demo_final.mp4`, `.env.real`, `tools/`, `wallet-data/`, or `data/`.
+- **T040 (website form):** submit <https://buildz.cash/submit> with the full commit hash,
+  Telegram video link <https://t.me/zcashkz/595/1728>, Category I, solo participant Tulegenov
+  Sultantore (Fullstack developer); save the submission confirmation/reference outside the repo.
 
 ### Submission readiness checklist (official rules + README checklist)
 
 | Requirement | Status (2026-12-20) | Action / evidence |
 | --- | --- | --- |
-| Working implementation with meaningful Zcash use | **MET (simulated + real Testnet E2E)** | Full simulated API + browser UI, 102 passing tests, browser smoke, G1/G3 checks, clean-DB dry run, and funded canonical-Testnet deposit → auto-ingest → resolve → auto-payout E2E passed (txids in Section 3); demo video still missing |
-| Public GitHub repo accessible to judges | **PARTIAL** | Remote is `https://github.com/cbetaXXX/zpoly.git`; Batch 3 commit `cddd3bc` is pushed; T034–T037 updates are uncommitted and final commit/tag/push plus judge access verification remain (T039) |
-| Root `README.md` with setup, testing, limitations, attribution | **MET except final placeholders** | Sections 1–11 reviewed for T034–T035; commands verified; team role and Telegram demo link remain for T039 |
-| Team names and roles | **PARTIAL** | One member listed; role and any teammates to confirm; no private contact details |
-| One primary challenge selected | **MET** | Category I — Payments, Finance & Commerce (prediction/settlement payment flow; confirm on form at T040) |
+| Working implementation with meaningful Zcash use | **MET** | Simulated API + browser UI + optional real Testnet wallet auto-ingest/auto-payout; 102 offline tests pass; funded canonical-Testnet deposit -> auto-ingest -> resolve -> auto-payout E2E verified on-chain (txids in Sections 3/8) |
+| Public GitHub repo accessible to judges | **MET** | `https://github.com/cbetaXXX/zpoly.git` returns HTTP 200 publicly (verified 2026-12-20); final commit is tagged `submission` and pushed to `origin` |
+| Root `README.md` with setup, testing, limitations, attribution | **MET** | Sections 1-11 finalized for T034-T039: role, solo status, Telegram video link, real Testnet E2E evidence, wallet mode/env vars; final commit hash is intentionally kept for the form |
+| Team names and roles | **MET** | Tulegenov Sultantore - Fullstack developer; solo participant (no teammates); no private contact details in README |
+| One primary challenge selected | **MET** | Category I - Payments, Finance & Commerce (prediction/settlement payment flow; confirm on form at T040) |
 | Project license | **MET** | GPL-3.0 in `LICENSE` and README |
-| Problem, audience, what works now, main use case | **MET in docs** | Sections 2–3; "what works now" matches the runnable simulated app |
-| Zcash integration: tools, network, guarantees, trust, privacy | **MET in docs** | Section 3; memo/address/adapters/ingest/UI implemented and tested; optional `zcash-devtool` Testnet wallet adapter + auto payouts implemented with fake-CLI tests; funded live E2E pending (disclosed) |
+| Problem, audience, what works now, main use case | **MET in docs** | Sections 2-3; "what works now" matches simulated app + verified real Testnet mode |
+| Zcash integration: tools, network, guarantees, trust, privacy | **MET in docs** | Section 3; memo/address/adapters/ingest/UI, optional `zcash-devtool` wallet adapter, auto payouts, and real Testnet E2E evidence |
 | Installation: prerequisites, dependencies, install commands | **MET** | `pip install -r requirements.txt` verified on Python 3.13.5 |
-| Running: configuration and run commands | **MET** | `uvicorn app.main:app --reload`, scripts, curl resolve, and browser UI verified |
-| Testing: commands, expected results, reproduction | **MET** | 102 offline tests pass incl. API/privacy/concurrency/timing and fake-wallet ingest/payout tests; browser G1/G3 checks and clean-DB dry run passed and recorded |
-| Limitations: incomplete, known issues, trust, mocked parts | **MET in docs** | Section 9; honest about optional wallet/stub split, centralized custody, fee reserve, pending funded E2E, privacy tradeoffs |
-| Existing work, third-party code, AI assistance | **MET in docs** | Section 10; Batch 1–3 code/UI identified as AI-assisted; vendored MIT qrcode-generator disclosed; `zcash-devtool` is an optional external dev tool not committed |
-| Real vs. simulated transparency | **MET in docs** | Section 4; default demo simulated, optional Testnet wallet auto-payout mode documented with exact status/limits |
-| Demo video ≤3 minutes posted in Telegram submission topic | **NOT MET** | Not recorded; link placeholder above (T038) |
-| Website form completed and reference saved | **NOT DONE** | Team action at `https://buildz.cash/submit`; requires registration email, KZT phone, full commit hash, Telegram video link; do not put these in README (T040) |
-| Secrets/private contact details absent from public repo | **MET so far** | Only dummy dev tokens in `.env.example`; local `.env`, `data/`, `tools/`, `wallet-data/`, SQLite files, identity/seed files, and caches are untracked/git-ignored; never commit real secrets |
-| Full final commit hash ready | **PENDING** | Last pushed `HEAD` is `cddd3bc`; T039 commits/tags/pushes and captures the final 40/64-char hash for the website form |
+| Running: configuration and run commands | **MET** | simulated `uvicorn app.main:app --reload`; optional real Testnet `.env.real` + `--env-file .env.real` verified; scripts/UI verified |
+| Testing: commands, expected results, reproduction | **MET** | 102 offline tests pass incl. API/privacy/concurrency/timing and fake-wallet ingest/payout tests; browser G1/G3 checks and clean-DB dry run passed |
+| Limitations: incomplete, known issues, trust, mocked parts | **MET in docs** | Section 9; honest about optional wallet/stub split, centralized custody, fee reserve, dev-tool wallet, privacy tradeoffs |
+| Existing work, third-party code, AI assistance | **MET in docs** | Section 10; Batch 1-3 code/UI, wallet adapter, AI assistance, vendored MIT QR encoder, external `zcash-devtool` disclosed |
+| Real vs. simulated transparency | **MET in docs** | Section 4; default simulated vs optional real Testnet wallet auto-payout mode documented with exact status/limits |
+| Demo video <=3 minutes posted in Telegram submission topic | **MET** | 2:54 real-Testnet video posted at <https://t.me/zcashkz/595/1728> (2026-12-20); local `zpoly_demo_final.mp4` git-ignored/not committed |
+| Website form completed and reference saved | **NOT DONE** | Team action at <https://buildz.cash/submit> (T040); requires registration email, KZT phone, full commit hash, video link; do not put these in README |
+| Secrets/private contact details absent from public repo | **MET so far** | `.env.example` contains only dummy dev tokens; local `.env`, `.env.real`, `data/`, `tools/`, `wallet-data/`, `.mp4`, SQLite/identity/seed files, and caches are untracked/git-ignored; never commit real secrets |
+| Full final commit hash ready | **MET** | Final commit is tagged `submission` and pushed; the full hash is captured outside README for T040 (intentionally not embedded here) |
 
-### Judging criteria — current honest coverage
+### Judging criteria - current honest coverage
 
 | Criterion | Weight | What exists now | Current assessment |
 | --- | --- | --- | --- |
-| Functionality | 30% | Working simulated API + browser UI, 102 passing tests, browser smoke, G1/G3 checks, clean-DB dry run; optional Testnet wallet adapter with fake-CLI coverage; no demo video yet | **Good/Partial - working simulated product + optional testnet wallet; funded live E2E/video pending** |
-| Use of Zcash | 25% | Memo parsing/address validation/adapters/ingest/UI bet builder implemented and tested; optional local `zcash-devtool` Testnet wallet adapter with background sync + auto payouts; funded canonical-Testnet deposit/auto-payout E2E verified on-chain | **Good — real Testnet deposit + auto payout demonstrated; operator wallet still centralized/dev-tool** |
-| Usefulness & Creativity | 20% | Clear problem (private parimutuel prediction market) and audience; working simulated browser prototype | **Promising — real-world validation pending** |
-| Privacy & Security | 15% | Public allowlists, privacy canary tests, log redaction, token gates, fail-closed modes, admin-only queue tested; operator remains trusted | **Partial/Good — strong tests/docs, centralized trust** |
-| Code Quality & Documentation | 10% | Detailed docs, tested Batch 1–3 modules, API/DB/UI tests, honest limitations, recorded verification evidence | **Good — demo video and final submission steps pending** |
+| Functionality | 30% | Simulated API + browser UI, optional real Testnet wallet auto-ingest/auto-payout, 102 passing tests, browser smoke, G1/G3 checks, real Testnet E2E, 2:54 demo video posted | **Strong/Good - working simulated + real Testnet product; website form pending** |
+| Use of Zcash | 25% | Memo parsing/address validation/adapters/ingest/UI bet builder, optional local `zcash-devtool` Testnet wallet with background sync + auto payouts, funded canonical-Testnet deposit/auto-payout E2E verified on-chain | **Good - real Testnet deposit + auto payout demonstrated; operator wallet remains centralized/dev-tool** |
+| Usefulness & Creativity | 20% | Clear problem (private parimutuel prediction market) and audience; working simulated + real Testnet browser prototype with shielded memo QR and automatic payouts | **Good - clear applied Zcash use case; validation beyond demo pending** |
+| Privacy & Security | 15% | Public allowlists, privacy canary tests, log redaction, token gates, fail-closed modes, admin-only queue tested; operator remains trusted | **Partial/Good - strong tests/docs, centralized custody** |
+| Code Quality & Documentation | 10% | Detailed docs, tested modules, API/DB/UI tests, fake-wallet tests, real Testnet E2E evidence, honest limitations, posted demo video | **Good - final website form submission pending** |
 
 ## License
 
