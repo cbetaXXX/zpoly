@@ -1,12 +1,12 @@
-# Implementation Plan: Z-Predict — Zcash Private Parimutuel Prediction Market MVP
+# Implementation Plan: zpoly — Zcash Private Parimutuel Prediction Market MVP
 
-**Branch**: `001-zpredict-mvp` | **Date**: 2026-12-20 | **Spec**: [spec.md](./spec.md) | **Constitution**: [constitution.md](./constitution.md) v1.0.0
+**Branch**: `001-zpoly-mvp` | **Date**: 2026-12-20 | **Spec**: [spec.md](./spec.md) | **Constitution**: [constitution.md](./constitution.md) v1.0.0
 
 **Status**: Ready for implementation
 
 ## Summary
 
-Build Z-Predict as one FastAPI process serving a JSON API and a static dark-mode single page
+Build zpoly as one FastAPI process serving a JSON API and a static dark-mode single page
 (public market view at `/`, operator view at `/admin`). SQLite through `aiosqlite` stores three
 tables — `markets`, `bets`, and `payouts`. Every monetary value is a Python/SQLite integer in
 zatoshi (`1 ZEC = 100_000_000 zats`). A single `ZcashClient` boundary provides memo parsing,
@@ -23,7 +23,7 @@ while real-mode jobs stay `PENDING`.
 - **Runtime dependencies**: `fastapi`, `uvicorn[standard]`, `aiosqlite`, `pydantic`,
   `python-dotenv` (loads `.env` automatically so the run command stays one line).
 - **Test dependencies**: `pytest`, `httpx` (FastAPI `TestClient`); no network access.
-- **Storage**: one SQLite file (`DATABASE_PATH`, default `data/zpredict.db`), WAL mode,
+- **Storage**: one SQLite file (`DATABASE_PATH`, default `data/zpoly.db`), WAL mode,
   `foreign_keys=ON`, `busy_timeout=5000`, `BEGIN IMMEDIATE` for all write transactions.
 - **Frontend**: `static/index.html` + `static/app.js` + `static/qr.js` (vendored local MIT QR
   encoder), Tailwind via CDN, vanilla JS, no Node/npm/build step. `/` and `/admin` both serve
@@ -83,7 +83,7 @@ zpoly/
 ├── static/
 │   ├── index.html           # single-page public view + collapsible Admin / Demo panel (auto-open on /admin), Tailwind CDN, dark theme
 │   ├── app.js               # public market UI, Place Bet builder, polling, Admin / Demo panel (vanilla JS)
-│   └── qr.js                # local QR encoder exposing window.ZPredictQR.toSvg(text, options?) -> SVG string
+│   └── qr.js                # local QR encoder exposing window.ZpolyQR.toSvg(text, options?) -> SVG string
 ├── scripts/
 │   ├── seed.py              # HTTP client (--base-url, ADMIN_TOKEN) calling POST /api/markets idempotently
 │   └── simulate_bet.py      # HTTP client (--base-url, --market-id) sending the five-deposit fixture
@@ -277,7 +277,7 @@ END;
 | --- | --- | --- |
 | `ZEC_MODE` | `simulated` | Allowed: `simulated`, `real`; anything else fails startup |
 | `ZEC_NETWORK` | `testnet` | Only `testnet` accepted for this hackathon; `mainnet` fails startup |
-| `DATABASE_PATH` | `data/zpredict.db` | Parent directory created by `init_db` |
+| `DATABASE_PATH` | `data/zpoly.db` | Parent directory created by `init_db` |
 | `ADMIN_TOKEN` | `dev-admin-token-change-me` | Dev-only default; real mode rejects missing/default token |
 | `INGEST_TOKEN` | `dev-ingest-token-change-me` | Dev-only default; real mode rejects missing/default token |
 | `ENABLE_SIMULATOR` | `true` | Effective only when `ZEC_MODE=simulated`; forced false in real mode with a warning |
@@ -734,7 +734,7 @@ dynamic text is inserted with `textContent`/DOM APIs, never `innerHTML`; no user
 
 `static/qr.js` is a small local QR encoder (vendored MIT encoder with its license header, for
 example `qrcode-generator` by Kazuhiko Arase, or a compact byte-mode implementation) exposing
-exactly `window.ZPredictQR.toSvg(text, options?) -> string`. It returns an inline SVG string
+exactly `window.ZpolyQR.toSvg(text, options?) -> string`. It returns an inline SVG string
 for the ZIP-321 URI at error-correction level M, supports payloads of at least 600 bytes, and
 makes no network calls. `app.js` inserts the returned SVG into the QR container. The legacy
 `window.QRCode` name and matrix/table renderer are not used. A fixture decode check with a
@@ -889,7 +889,7 @@ uvicorn app.main:app --reload
 `app/main.py` calls `load_dotenv()` before reading settings, so a `.env` file is loaded
 automatically; with no `.env`, simulated-mode defaults work out of the box. Open
 `http://127.0.0.1:8000/` for the public page and `http://127.0.0.1:8000/admin` for the admin
-view. Startup creates `data/zpredict.db`, applies the schema, verifies mode consistency, and
+view. Startup creates `data/zpoly.db`, applies the schema, verifies mode consistency, and
 seeds demo markets idempotently.
 
 **Demo in a second terminal**:
@@ -909,7 +909,7 @@ defaults/`.env.example`). Change it before exposing the app beyond localhost.
 # --- Core ---
 ZEC_MODE=simulated                 # simulated (default) | real
 ZEC_NETWORK=testnet                # testnet only in this MVP; mainnet is refused
-DATABASE_PATH=data/zpredict.db
+DATABASE_PATH=data/zpoly.db
 
 # --- Auth: dev-only defaults; real mode refuses these values ---
 ADMIN_TOKEN=dev-admin-token-change-me
@@ -932,7 +932,7 @@ Notes:
   `simulator_enabled=false`, uses a separate database (startup mode-consistency check fails if
   the DB contains simulated markets), and still runs `RealZcashClient` as a fail-closed stub
   (`backend_status=not_implemented` unless a real adapter is later implemented). Use a separate
-  `DATABASE_PATH` such as `data/zpredict-real.db` when switching modes.
+  `DATABASE_PATH` such as `data/zpoly-real.db` when switching modes.
 - `requirements.txt` pins versions at implementation time (compatible current releases:
   `fastapi`, `uvicorn[standard]`, `aiosqlite`, `pydantic`, `python-dotenv`; test extras
   `pytest`, `httpx`).

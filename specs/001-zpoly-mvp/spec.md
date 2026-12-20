@@ -1,12 +1,12 @@
-# Feature Specification: Z-Predict — Zcash Private Parimutuel Prediction Market MVP
+# Feature Specification: zpoly — Zcash Private Parimutuel Prediction Market MVP
 
-**Feature Branch**: `001-zpredict-mvp`
+**Feature Branch**: `001-zpoly-mvp`
 
 **Created**: 2026-12-19
 
 **Status**: Draft
 
-**Input**: User description: "Build the hackathon MVP for Z-Predict, a private Zcash parimutuel
+**Input**: User description: "Build the hackathon MVP for zpoly, a private Zcash parimutuel
 prediction market with YES/NO pools, a centralized backend, and shielded memo payments."
 
 **Governing Constitution**: [`constitution.md`](constitution.md), version 1.0.0

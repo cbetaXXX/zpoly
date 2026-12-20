@@ -34,7 +34,7 @@ def _parse_int(raw: str, name: str, *, minimum: int) -> int:
 class Settings:
     zec_mode: Literal["simulated", "real"] = "simulated"
     zec_network: str = "testnet"
-    database_path: str = "data/zpredict.db"
+    database_path: str = "data/zpoly.db"
     admin_token: str = DEV_ADMIN_TOKEN
     ingest_token: str = DEV_INGEST_TOKEN
     enable_simulator: bool = True
@@ -86,7 +86,7 @@ class Settings:
         return cls(
             zec_mode=mode,  # type: ignore[arg-type]
             zec_network=os.getenv("ZEC_NETWORK", "testnet").strip().lower(),
-            database_path=os.getenv("DATABASE_PATH", "data/zpredict.db").strip(),
+            database_path=os.getenv("DATABASE_PATH", "data/zpoly.db").strip(),
             admin_token=os.getenv("ADMIN_TOKEN", DEV_ADMIN_TOKEN).strip(),
             ingest_token=os.getenv("INGEST_TOKEN", DEV_INGEST_TOKEN).strip(),
             enable_simulator=_parse_bool(os.getenv("ENABLE_SIMULATOR", "true"), "ENABLE_SIMULATOR"),

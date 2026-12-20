@@ -1,7 +1,7 @@
-/*! Local QR encoder for Z-Predict.
+/*! Local QR encoder for zpoly.
  *  Includes qrcode-generator by Kazuhiko Arase, Copyright (c) 2009 Kazuhiko Arase.
  *  MIT License. No network calls.
- *  Exposes window.ZPredictQR.toSvg(text, options?) -> SVG string.
+ *  Exposes window.ZpolyQR.toSvg(text, options?) -> SVG string.
  */
 //---------------------------------------------------------------------
 //
@@ -2345,5 +2345,5 @@ var qrcode = function() {
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = api;
   }
-  global.ZPredictQR = api;
+  global.ZpolyQR = api;
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -159,7 +159,7 @@ def test_seeded_markets_public_list_detail_and_open_summary(make_settings) -> No
         for path in ("/", "/admin"):
             html = client.get(path)
             assert html.status_code == 200
-            assert "Z-Predict" in html.text
+            assert "zpoly" in html.text
             assert settings.admin_token not in html.text
             assert settings.ingest_token not in html.text
             assert "Cache-Control" in html.headers
@@ -193,13 +193,13 @@ def test_static_ui_shell_and_local_assets_served(client) -> None:
 
     app_js = client.get("/static/app.js")
     assert app_js.status_code == 200
-    assert "window.ZPredictApp" in app_js.text
+    assert "window.ZpolyApp" in app_js.text
     assert "/api/dev/simulate-bet" in app_js.text
-    assert "window.ZPredictQR.toSvg" in app_js.text
+    assert "window.ZpolyQR.toSvg" in app_js.text
 
     qr_js = client.get("/static/qr.js")
     assert qr_js.status_code == 200
-    assert "window.ZPredictQR" in qr_js.text
+    assert "window.ZpolyQR" in qr_js.text
     assert "toSvg" in qr_js.text
     for forbidden in ("http://", "https://", "XMLHttpRequest", "fetch("):
         assert forbidden not in qr_js.text

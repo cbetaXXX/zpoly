@@ -54,7 +54,7 @@ def _error_code(body: dict[str, Any]) -> str:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="Seed the three Z-Predict demo markets over HTTP.")
+    parser = argparse.ArgumentParser(description="Seed the three zpoly demo markets over HTTP.")
     parser.add_argument("--base-url", default="http://127.0.0.1:8000", help="Base URL of the running app")
     args = parser.parse_args(argv)
 

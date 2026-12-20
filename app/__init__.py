@@ -1,1 +1,1 @@
-"""Z-Predict (zpoly) application package."""
+"""zpoly application package."""

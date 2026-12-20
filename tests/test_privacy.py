@@ -177,7 +177,7 @@ def test_logs_never_contain_tokens_memos_payout_addresses_or_txids(
 ) -> None:
     market_id = "privacy-log-market"
     assert create_market(market_id).status_code == 201
-    caplog.set_level(logging.INFO, logger="zpredict")
+    caplog.set_level(logging.INFO, logger="zpoly")
 
     # Exercise success, validation errors, and auth failures while logging.
     valid_ingest = client.post(

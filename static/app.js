@@ -1,4 +1,4 @@
-/* Z-Predict single-page UI (vanilla JS, no build step). */
+/* zpoly single-page UI (vanilla JS, no build step). */
 (function () {
   'use strict';
 
@@ -37,7 +37,7 @@
   let els = {};
 
   // ---------------------------------------------------------------------------
-  // Pure helpers (exposed on window.ZPredictApp for browser checks)
+  // Pure helpers (exposed on window.ZpolyApp for browser checks)
   // ---------------------------------------------------------------------------
 
   function formatZec(zats, minDecimals) {
@@ -230,7 +230,7 @@
 
   function setStatusClass(node, kind) {
     if (!node) return;
-    node.className = 'text-sm ' + (kind === 'error' ? 'error' : kind === 'success' ? 'success' : 'text-slate-400');
+    node.className = 'status-line ' + (kind === 'error' ? 'error' : kind === 'success' ? 'success' : 'muted');
   }
 
   function setAdminStatus(text, kind) {
@@ -330,10 +330,10 @@
   // ---------------------------------------------------------------------------
 
   function statusInfo(market) {
-    if (market.status === 'RESOLVED') return { label: 'Resolved ' + (market.outcome || ''), cls: 'border-sky-500/40 bg-sky-500/10 text-sky-200' };
-    if (market.status === 'VOID') return { label: 'Void', cls: 'border-slate-500/50 bg-slate-500/10 text-slate-300' };
-    if (!market.accepting_bets || remainingMs(market) <= 0) return { label: 'Closed — awaiting resolution', cls: 'border-amber-500/40 bg-amber-500/10 text-amber-200' };
-    return { label: 'Open', cls: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200' };
+    if (market.status === 'RESOLVED') return { label: 'Resolved ' + (market.outcome || ''), cls: 'status-resolved' };
+    if (market.status === 'VOID') return { label: 'Void', cls: 'status-void' };
+    if (!market.accepting_bets || remainingMs(market) <= 0) return { label: 'Closed — awaiting resolution', cls: 'status-closed' };
+    return { label: 'Open', cls: 'status-open' };
   }
 
   function marketVisible(market, filter) {
@@ -388,36 +388,36 @@
   }
 
   function createMarketCard(market) {
-    const card = make('article', 'market-card flex flex-col gap-3');
+    const card = make('article', 'market-card');
     card.setAttribute('data-market-id', market.id);
 
-    const top = make('div', 'flex items-start justify-between gap-2');
-    top.appendChild(make('h3', 'text-base font-semibold leading-snug', market.question));
+    const top = make('div', 'market-top');
+    top.appendChild(make('h3', 'market-question', market.question));
     const info = statusInfo(market);
-    const badge = make('span', 'text-xs font-semibold px-2 py-1 rounded-full border whitespace-nowrap ' + info.cls, info.label);
+    const badge = make('span', 'status-badge ' + info.cls, info.label);
     badge.setAttribute('data-role', 'status-badge');
     top.appendChild(badge);
     card.appendChild(top);
 
-    if (market.description) card.appendChild(make('p', 'text-sm text-slate-400', market.description));
+    if (market.description) card.appendChild(make('p', 'market-desc', market.description));
 
-    const pools = make('div', 'flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm');
-    pools.appendChild(make('span', 'text-emerald-300 font-medium', 'YES ' + formatZec(market.yes_pool_zatoshi) + ' ZEC'));
-    pools.appendChild(make('span', 'text-rose-300 font-medium', 'NO ' + formatZec(market.no_pool_zatoshi) + ' ZEC'));
-    pools.appendChild(make('span', 'text-slate-300', 'Total ' + formatZec(market.total_pool_zatoshi) + ' ZEC'));
+    const pools = make('div', 'market-pools');
+    pools.appendChild(make('span', 'pool-yes', 'YES ' + formatZec(market.yes_pool_zatoshi) + ' ZEC'));
+    pools.appendChild(make('span', 'pool-no', 'NO ' + formatZec(market.no_pool_zatoshi) + ' ZEC'));
+    pools.appendChild(make('span', 'pool-total', 'Total ' + formatZec(market.total_pool_zatoshi) + ' ZEC'));
     card.appendChild(pools);
 
     card.appendChild(createProgressBar(market));
     if (Number(market.total_pool_zatoshi) === 0) {
-      card.appendChild(make('p', 'text-xs text-slate-500', 'No bets yet.'));
+      card.appendChild(make('p', 'market-empty', 'No bets yet.'));
     }
 
-    const odds = make('div', 'flex flex-wrap justify-between gap-x-4 gap-y-1 text-xs text-slate-300');
-    odds.appendChild(make('span', '', 'YES: ' + formatProbability(market.yes_probability_pct) + ' · ' + formatMultiplier(market.yes_multiplier)));
-    odds.appendChild(make('span', '', 'NO: ' + formatProbability(market.no_probability_pct) + ' · ' + formatMultiplier(market.no_multiplier)));
+    const odds = make('div', 'market-odds');
+    odds.appendChild(make('span', 'odds-yes', 'YES: ' + formatProbability(market.yes_probability_pct) + ' · ' + formatMultiplier(market.yes_multiplier)));
+    odds.appendChild(make('span', 'odds-no', 'NO: ' + formatProbability(market.no_probability_pct) + ' · ' + formatMultiplier(market.no_multiplier)));
     card.appendChild(odds);
 
-    const countdown = make('p', 'text-xs text-slate-400 countdown');
+    const countdown = make('p', 'countdown');
     countdown.setAttribute('data-closes-at', market.closes_at);
     countdown.setAttribute('data-status', market.status);
     countdown.setAttribute('data-accepting', market.accepting_bets ? 'true' : 'false');
@@ -431,13 +431,13 @@
     card.appendChild(countdown);
 
     if (market.status !== 'OPEN') {
-      const summary = make('p', 'text-xs text-slate-400 break-any', summaryNodeText(market.id));
+      const summary = make('p', 'market-summary break-any', summaryNodeText(market.id));
       summary.setAttribute('data-summary-for', market.id);
       card.appendChild(summary);
     }
 
-    const actions = make('div', 'flex flex-wrap gap-2 mt-auto pt-1');
-    const placeBtn = make('button', 'bg-sky-500 text-slate-950 border-sky-400 font-semibold hover:bg-sky-400', 'Place Bet');
+    const actions = make('div', 'card-actions');
+    const placeBtn = make('button', 'btn btn-primary', 'Place Bet');
     placeBtn.type = 'button';
     placeBtn.setAttribute('data-action', 'place-bet');
     const canBet = market.status === 'OPEN' && market.accepting_bets === true && remainingMs(market) > 0;
@@ -446,7 +446,7 @@
     placeBtn.addEventListener('click', function () { openBetModal(market); });
     actions.appendChild(placeBtn);
 
-    const activityBtn = make('button', 'text-sm', 'Activity');
+    const activityBtn = make('button', 'btn btn-sm btn-ghost', 'Activity');
     activityBtn.type = 'button';
     activityBtn.setAttribute('data-action', 'activity');
     activityBtn.addEventListener('click', function () { openMarketDetail(market.id); });
@@ -583,26 +583,26 @@
     const market = data.market;
     setText(els.detailTitle, market.question);
     clear(els.detailSummary);
-    if (market.description) els.detailSummary.appendChild(make('p', 'mb-2', market.description));
+    if (market.description) els.detailSummary.appendChild(make('p', 'detail-desc', market.description));
     const info = statusInfo(market);
-    els.detailSummary.appendChild(make('p', 'mb-1', 'Status: ' + info.label + (market.outcome ? ' · Outcome: ' + market.outcome : '')));
-    els.detailSummary.appendChild(make('p', 'mb-1', 'YES ' + formatZec(market.yes_pool_zatoshi) + ' ZEC (' + formatProbability(market.yes_probability_pct) + ', ' + formatMultiplier(market.yes_multiplier) + ') · NO ' + formatZec(market.no_pool_zatoshi) + ' ZEC (' + formatProbability(market.no_probability_pct) + ', ' + formatMultiplier(market.no_multiplier) + ')'));
-    els.detailSummary.appendChild(make('p', 'text-xs text-slate-500', 'Market id: ' + market.id));
+    els.detailSummary.appendChild(make('p', 'detail-stats', 'Status: ' + info.label + (market.outcome ? ' · Outcome: ' + market.outcome : '')));
+    els.detailSummary.appendChild(make('p', 'detail-stats', 'YES ' + formatZec(market.yes_pool_zatoshi) + ' ZEC (' + formatProbability(market.yes_probability_pct) + ', ' + formatMultiplier(market.yes_multiplier) + ') · NO ' + formatZec(market.no_pool_zatoshi) + ' ZEC (' + formatProbability(market.no_probability_pct) + ', ' + formatMultiplier(market.no_multiplier) + ')'));
+    els.detailSummary.appendChild(make('p', 'detail-meta', 'Market id: ' + market.id));
 
     clear(els.detailRecentBets);
     const recent = Array.isArray(data.recent_bets) ? data.recent_bets : [];
     if (recent.length === 0) {
-      els.detailRecentBets.appendChild(make('li', 'text-slate-500', 'No bets yet.'));
+      els.detailRecentBets.appendChild(make('li', 'tape-empty', 'No bets yet.'));
       return;
     }
     recent.forEach(function (entry) {
-      const li = make('li', 'flex flex-wrap items-center gap-2 border-b border-slate-800 py-1');
+      const li = make('li', 'tape-row');
       li.setAttribute('data-side', entry.side);
       li.setAttribute('data-amount-zatoshi', String(entry.amount_zatoshi));
       li.setAttribute('data-created-at', entry.created_at);
-      li.appendChild(make('span', 'text-slate-500 text-xs', formatTimestamp(entry.created_at)));
-      li.appendChild(make('span', entry.side === 'YES' ? 'text-emerald-300 font-semibold' : 'text-rose-300 font-semibold', entry.side));
-      li.appendChild(make('span', '', formatZec(entry.amount_zatoshi) + ' ZEC'));
+      li.appendChild(make('span', 'tape-time', formatTimestamp(entry.created_at)));
+      li.appendChild(make('span', 'tape-side ' + (entry.side === 'YES' ? 'yes' : 'no'), entry.side));
+      li.appendChild(make('span', 'tape-amount', formatZec(entry.amount_zatoshi) + ' ZEC'));
       els.detailRecentBets.appendChild(li);
     });
   }
@@ -783,10 +783,10 @@
     setHidden(els.qrError, true);
     setText(els.qrError, '');
     try {
-      if (!window.ZPredictQR || typeof window.ZPredictQR.toSvg !== 'function') {
+      if (!window.ZpolyQR || typeof window.ZpolyQR.toSvg !== 'function') {
         throw new Error('QR encoder unavailable');
       }
-      const svgText = window.ZPredictQR.toSvg(uri, { errorCorrectionLevel: 'M', margin: 4, scale: 6 });
+      const svgText = window.ZpolyQR.toSvg(uri, { errorCorrectionLevel: 'M', margin: 4, scale: 4 });
       if (typeof svgText !== 'string' || svgText.indexOf('<svg') !== 0) {
         throw new Error('QR encoder returned invalid SVG');
       }
@@ -830,12 +830,12 @@
     const ok = await copyText(text);
     if (ok) {
       setText(els.modalStatus, kind === 'address' ? 'Address copied.' : 'Memo copied.');
-      els.modalStatus.className = 'text-sm success';
+      els.modalStatus.className = 'status-line success';
       button.textContent = 'Copied!';
       setTimeout(function () { if (button) button.textContent = original; }, 1500);
     } else {
       setText(els.modalStatus, 'Copy failed — select the text and copy it manually.');
-      els.modalStatus.className = 'text-sm error';
+      els.modalStatus.className = 'status-line error';
     }
   }
 
@@ -853,7 +853,7 @@
     state.simBusy = true;
     updateSimulatorButton(inputs);
     setText(els.modalStatus, 'Simulating bet…');
-    els.modalStatus.className = 'text-sm text-slate-400';
+    els.modalStatus.className = 'status-line muted';
     try {
       await apiFetch('/api/dev/simulate-bet', {
         method: 'POST',
@@ -886,26 +886,26 @@
     if (!els.adminMarkets) return;
     clear(els.adminMarkets);
     if (state.markets.length === 0) {
-      els.adminMarkets.appendChild(make('p', 'text-sm text-slate-500', 'No markets loaded.'));
+      els.adminMarkets.appendChild(make('p', 'muted', 'No markets loaded.'));
       return;
     }
     state.markets.forEach(function (market) {
       const card = make('div', 'admin-card');
-      const head = make('div', 'flex flex-wrap items-start justify-between gap-2');
+      const head = make('div', 'admin-row-head');
       const titleWrap = make('div');
-      titleWrap.appendChild(make('h4', 'font-semibold', market.question));
-      titleWrap.appendChild(make('p', 'text-xs text-slate-500 mono', market.id));
+      titleWrap.appendChild(make('h4', 'admin-market-question', market.question));
+      titleWrap.appendChild(make('p', 'admin-market-id mono', market.id));
       head.appendChild(titleWrap);
       const info = statusInfo(market);
-      head.appendChild(make('span', 'text-xs font-semibold px-2 py-1 rounded-full border ' + info.cls, info.label));
+      head.appendChild(make('span', 'status-badge ' + info.cls, info.label));
       card.appendChild(head);
 
-      card.appendChild(make('p', 'text-sm text-slate-300 mt-2', 'YES ' + formatZec(market.yes_pool_zatoshi) + ' ZEC · NO ' + formatZec(market.no_pool_zatoshi) + ' ZEC · Total ' + formatZec(market.total_pool_zatoshi) + ' ZEC'));
+      card.appendChild(make('p', 'admin-pools', 'YES ' + formatZec(market.yes_pool_zatoshi) + ' ZEC · NO ' + formatZec(market.no_pool_zatoshi) + ' ZEC · Total ' + formatZec(market.total_pool_zatoshi) + ' ZEC'));
 
       if (market.status === 'OPEN') {
-        const actions = make('div', 'flex flex-wrap gap-2 mt-3');
+        const actions = make('div', 'admin-actions');
         ['YES', 'NO'].forEach(function (outcome) {
-          const btn = make('button', 'text-sm', 'Resolve ' + outcome);
+          const btn = make('button', 'btn btn-sm', 'Resolve ' + outcome);
           btn.type = 'button';
           btn.setAttribute('data-action', 'resolve');
           btn.setAttribute('data-market-id', market.id);
@@ -915,18 +915,18 @@
         });
         card.appendChild(actions);
       } else {
-        const summary = make('p', 'text-xs text-slate-400 mt-2 break-any', summaryNodeText(market.id));
+        const summary = make('p', 'admin-summary break-any', summaryNodeText(market.id));
         summary.setAttribute('data-admin-summary-for', market.id);
         summary.setAttribute('data-summary-for', market.id);
         card.appendChild(summary);
         const actions = make('div', 'flex flex-wrap gap-2 mt-3');
-        const queueBtn = make('button', 'text-sm', 'View payout queue');
+        const queueBtn = make('button', 'btn btn-sm', 'View payout queue');
         queueBtn.type = 'button';
         queueBtn.setAttribute('data-action', 'view-queue');
         queueBtn.setAttribute('data-market-id', market.id);
         queueBtn.addEventListener('click', function () { loadAdminQueue(market.id); });
         actions.appendChild(queueBtn);
-        const detailBtn = make('button', 'text-sm', 'Public activity');
+        const detailBtn = make('button', 'btn btn-sm btn-ghost', 'Public activity');
         detailBtn.type = 'button';
         detailBtn.addEventListener('click', function () { openMarketDetail(market.id); });
         actions.appendChild(detailBtn);
@@ -980,10 +980,10 @@
     clear(els.adminQueueContent);
     const payouts = Array.isArray(data.payouts) ? data.payouts : [];
     if (payouts.length === 0) {
-      els.adminQueueContent.appendChild(make('p', 'text-slate-400', 'No payout jobs were created for this market.'));
+      els.adminQueueContent.appendChild(make('p', 'muted', 'No payout jobs were created for this market.'));
       return;
     }
-    const table = make('table', 'text-xs');
+    const table = make('table', 'data-table');
     const thead = make('thead');
     const headRow = make('tr');
     ['Payout address', 'Amount (ZEC)', 'Status', 'Payout tx', 'Created', 'Settled'].forEach(function (label) {
@@ -1270,7 +1270,7 @@
     if (els.adminPanel) {
       if (window.location.pathname === '/admin' || window.location.pathname.indexOf('/admin/') === 0) {
         els.adminPanel.open = true;
-        document.title = 'Z-Predict — Admin / Demo';
+        document.title = 'zpoly — Admin / Demo';
       } else {
         els.adminPanel.open = false;
       }
@@ -1290,7 +1290,7 @@
   }
 
   // Public, non-sensitive test/debug surface used by browser timing checks.
-  window.ZPredictApp = {
+  window.ZpolyApp = {
     formatZec: formatZec,
     parseZecToZats: parseZecToZats,
     validateShieldedAddress: validateShieldedAddress,

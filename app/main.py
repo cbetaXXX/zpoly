@@ -1,4 +1,4 @@
-"""FastAPI application for Z-Predict (setting up the 8-route API surface)."""
+"""FastAPI application for zpoly (setting up the 8-route API surface)."""
 
 from __future__ import annotations
 
@@ -45,16 +45,16 @@ from app.zcash_client import MemoError, MockZcashClient, build_zcash_client
 
 load_dotenv()
 
-logger = logging.getLogger("zpredict")
+logger = logging.getLogger("zpoly")
 
 STATIC_DIR = Path(__file__).resolve().parents[1] / "static"
 INDEX_HTML = STATIC_DIR / "index.html"
 
 _FALLBACK_HTML = """<!doctype html>
 <html lang="en">
-<head><meta charset="utf-8"><title>Z-Predict</title></head>
+<head><meta charset="utf-8"><title>zpoly</title></head>
 <body>
-<h1>Z-Predict API</h1>
+<h1>zpoly API</h1>
 <p>The JSON API is running. The UI asset static/index.html was not found.</p>
 </body>
 </html>
@@ -131,7 +131,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         yield
 
     app = FastAPI(
-        title="Z-Predict",
+        title="zpoly",
         version="2.0.0",
         docs_url=None,
         redoc_url=None,

@@ -1,1 +1,1 @@
-"""Domain services for Z-Predict."""
+"""Domain services for zpoly."""

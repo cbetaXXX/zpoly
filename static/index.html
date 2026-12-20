@@ -4,187 +4,713 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" href="data:,">
-  <title>Z-Predict — Private Parimutuel Prediction Market</title>
+  <title>zpoly — Private Parimutuel Prediction Market</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    /* Functional fallback styles: the page stays usable when the Tailwind CDN is blocked. */
-    :root { color-scheme: dark; }
-    [hidden] { display: none !important; }
-    html, body { margin: 0; padding: 0; }
-    body { background: #020617; color: #e2e8f0; font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; line-height: 1.5; }
-    body.modal-open { overflow: hidden; }
+    :root {
+      color-scheme: dark;
+      --bg: #0B0D0F;
+      --surface: #111418;
+      --elevated: #181C22;
+      --border: #242A32;
+      --border-soft: #1B2027;
+      --text: #F3F4F6;
+      --text-2: #9CA3AF;
+      --text-3: #6B7280;
+      --amber: #F4B728;
+      --amber-hover: #E0A61F;
+      --amber-dim: #A57C1B;
+      --amber-bg: #1A1710;
+      --amber-border: #4A3A16;
+      --yes: #10B981;
+      --no: #EF4444;
+      --yes-bg: #0E1A16;
+      --no-bg: #1D1214;
+      --radius: 6px;
+      --mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+      --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
     *, *::before, *::after { box-sizing: border-box; }
+    html, body { margin: 0; padding: 0; }
+    html { background: var(--bg); }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 13px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      font-variant-numeric: tabular-nums;
+    }
+    [hidden] { display: none !important; }
+    body.modal-open { overflow: hidden; }
     button, input, select, textarea { font: inherit; color: inherit; }
-    button { cursor: pointer; background: #1e293b; color: #f8fafc; border: 1px solid #475569; border-radius: .45rem; padding: .45rem .75rem; }
-    button:hover:not(:disabled) { background: #334155; }
-    button:disabled { cursor: not-allowed; opacity: .55; }
-    input, select, textarea { background: #020617; color: #f8fafc; border: 1px solid #475569; border-radius: .375rem; padding: .45rem .55rem; max-width: 100%; }
-    input:focus, select:focus, textarea:focus, button:focus-visible, summary:focus-visible { outline: 2px solid #38bdf8; outline-offset: 2px; }
-    a { color: #7dd3fc; }
-    .page-shell { max-width: 1120px; margin: 0 auto; padding: 1rem; }
-    .fallback-card, .market-card, .admin-card { border: 1px solid #334155; border-radius: .75rem; padding: 1rem; margin-bottom: 1rem; background: #0f172a; }
-    .muted { color: #94a3b8; }
-    .error { color: #fda4af; min-height: 1.25rem; }
-    .success { color: #86efac; }
-    .modal-shell { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; padding: 1rem; }
-    .modal-backdrop { position: absolute; inset: 0; background: rgba(2, 6, 23, .82); }
-    .modal-card { position: relative; z-index: 1; width: min(704px, 100%); max-height: 90vh; overflow-y: auto; background: #0f172a; border: 1px solid #334155; border-radius: .9rem; padding: 1.25rem; }
-    #qr-output svg { display: block; width: auto; height: auto; max-width: 100%; background: #ffffff; padding: 8px; border-radius: .5rem; }
-    .progress-track { display: flex; height: .75rem; overflow: hidden; border-radius: 999px; background: #1e293b; border: 1px solid #334155; margin: .5rem 0; }
-    .progress-yes { background: #10b981; }
-    .progress-no { background: #f43f5e; }
-    .badge-sim { display: inline-block; border: 1px solid #f59e0b; color: #fbbf24; border-radius: 999px; padding: .15rem .6rem; font-weight: 700; font-size: .75rem; letter-spacing: .04em; }
-    .filter-btn[aria-pressed="true"], .side-btn[aria-pressed="true"] { background: #0ea5e9; color: #020617; border-color: #38bdf8; font-weight: 700; }
-    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; word-break: break-all; }
+    button { cursor: pointer; }
+    button:disabled { cursor: not-allowed; opacity: .45; }
+    a { color: var(--amber); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    :focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+    ::selection { background: #3A3016; color: var(--text); }
+
+    .mono, code, pre, .countdown, .tape-row, .data-table, .field-label .hint-inline {
+      font-family: var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .muted { color: var(--text-2); }
+    .error { color: var(--no); font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 11px; line-height: 1.4; }
+    .success { color: var(--yes); }
+    .status-line { margin: 0; font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 11px; line-height: 1.4; color: var(--text-2); }
+    .status-line.error { color: var(--no); }
+    .status-line.success { color: var(--yes); }
+    .hint { margin: 3px 0 0; font-size: 10.5px; line-height: 1.45; color: var(--text-3); }
+    .hint-inline { color: var(--text-3); font-weight: 400; font-size: 10px; text-transform: none; letter-spacing: 0; }
     .break-any { overflow-wrap: anywhere; word-break: break-word; }
-    .toast { position: fixed; left: 50%; bottom: 1rem; transform: translateX(-50%); z-index: 60; background: #0f172a; border: 1px solid #38bdf8; border-radius: .5rem; padding: .6rem 1rem; max-width: 90vw; box-shadow: 0 10px 30px rgba(0, 0, 0, .45); }
-    details > summary { cursor: pointer; font-weight: 700; }
-    details > summary:focus { outline: 2px solid #38bdf8; outline-offset: 2px; }
-    table { width: 100%; border-collapse: collapse; }
-    th, td { text-align: left; padding: .45rem; border-bottom: 1px solid #334155; vertical-align: top; overflow-wrap: anywhere; }
-    th { color: #cbd5e1; font-size: .8rem; text-transform: uppercase; letter-spacing: .04em; }
     .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+
+    /* Shell and top bar */
+    .page-shell { max-width: 1240px; margin: 0 auto; padding: 0 20px 26px; }
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      flex-wrap: wrap;
+      padding: 13px 0 11px;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 14px;
+    }
+    .brand-line { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .brand-mark {
+      width: 22px;
+      height: 22px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--amber);
+      color: var(--bg);
+      font: 800 13px/1 var(--mono);
+      border-radius: 3px;
+      letter-spacing: -.02em;
+    }
+    .brand-title {
+      margin: 0;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 7px;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -.015em;
+      color: var(--text);
+    }
+    .brand-sub { margin: 4px 0 0; font-size: 11.5px; color: var(--text-2); }
+    .top-nav { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+    .top-link {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text-2);
+      border-radius: 4px;
+      padding: 5px 9px;
+      font-size: 11.5px;
+      line-height: 1.25;
+      text-decoration: none;
+    }
+    .top-link:hover { color: var(--text); background: var(--elevated); border-color: #303844; text-decoration: none; }
+
+    .badge-sim {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--amber-border);
+      background: var(--amber-bg);
+      color: var(--amber);
+      border-radius: 4px;
+      padding: 3px 6px;
+      font: 600 10px/1 var(--mono);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+    }
+
+    /* Public board */
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+    }
+    .section-title { margin: 0; font-size: 16px; font-weight: 650; letter-spacing: -.01em; }
+    .section-sub { margin: 3px 0 0; font-size: 11.5px; color: var(--text-2); }
+    .segmented {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 2px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      border-radius: 5px;
+    }
+    .filter-btn {
+      appearance: none;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-2);
+      border-radius: 3px;
+      padding: 5px 9px;
+      font: 600 11px/1.2 var(--sans);
+      cursor: pointer;
+    }
+    .filter-btn:hover { color: var(--text); background: var(--elevated); }
+    .filter-btn[aria-pressed="true"] { background: var(--amber); border-color: var(--amber); color: var(--bg); }
+    #markets-status { margin: 0 0 9px; }
+
+    .markets-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 11px;
+      align-items: stretch;
+    }
+    .market-card {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      min-width: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 11px 12px;
+    }
+    .market-card:hover { background: #12161A; border-color: #2E3742; }
+    .market-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .market-question { margin: 0; min-width: 0; font-size: 14px; line-height: 1.3; font-weight: 600; letter-spacing: -.005em; color: var(--text); }
+    .market-desc {
+      margin: 0;
+      font-size: 11.5px;
+      line-height: 1.4;
+      color: var(--text-2);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      flex-shrink: 0;
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      color: var(--text-2);
+      border-radius: 3px;
+      padding: 3px 6px;
+      font: 600 10px/1.15 var(--mono);
+      letter-spacing: .015em;
+      white-space: nowrap;
+    }
+    .status-badge.status-open { color: var(--yes); border-color: #1E3A30; background: var(--yes-bg); }
+    .status-badge.status-resolved { color: var(--amber); border-color: var(--amber-border); background: var(--amber-bg); }
+    .status-badge.status-closed { color: var(--amber); border-color: var(--amber-border); background: var(--amber-bg); }
+    .status-badge.status-void { color: var(--text-2); border-color: var(--border); background: var(--elevated); }
+
+    .market-pools {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 2px 10px;
+      font: 500 11.5px/1.35 var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .pool-yes { color: var(--yes); }
+    .pool-no { color: var(--no); }
+    .pool-total { color: var(--text-2); }
+    .progress-track {
+      display: flex;
+      height: 7px;
+      overflow: hidden;
+      border-radius: 2px;
+      background: var(--elevated);
+      border: 0;
+      margin: 0;
+    }
+    .progress-yes { height: 100%; background: var(--yes); }
+    .progress-no { height: 100%; background: var(--no); }
+    .market-empty { margin: 0; font: 500 10.5px/1.3 var(--mono); color: var(--text-3); }
+    .market-odds {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 2px 10px;
+      font: 500 11px/1.35 var(--mono);
+      font-variant-numeric: tabular-nums;
+    }
+    .odds-yes { color: var(--yes); }
+    .odds-no { color: var(--no); }
+    .countdown { margin: 0; font: 500 11px/1.3 var(--mono); color: var(--text-2); }
+    .market-summary {
+      margin: 0;
+      padding-top: 6px;
+      border-top: 1px solid var(--border-soft);
+      font: 500 10.5px/1.45 var(--mono);
+      color: var(--text-2);
+    }
+    .card-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: auto; padding-top: 4px; }
+
+    /* Buttons and inputs */
+    .btn {
+      appearance: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      border: 1px solid #2C333D;
+      background: var(--elevated);
+      color: var(--text);
+      border-radius: 4px;
+      padding: 6px 10px;
+      font: 600 12px/1.2 var(--sans);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn:hover:not(:disabled) { background: #1E242C; border-color: #374151; }
+    .btn-primary { background: var(--amber); border-color: var(--amber); color: var(--bg); font-weight: 700; }
+    .btn-primary:hover:not(:disabled) { background: var(--amber-hover); border-color: var(--amber-hover); }
+    .btn-ghost { background: transparent; border-color: var(--border); color: var(--text-2); }
+    .btn-ghost:hover:not(:disabled) { background: var(--elevated); color: var(--text); }
+    .btn-sm { padding: 5px 8px; font-size: 11.5px; }
+    .btn-amber-outline { border-color: var(--amber-border); color: var(--amber); background: var(--amber-bg); }
+    .btn-amber-outline:hover:not(:disabled) { background: #211C12; border-color: var(--amber-dim); }
+
+    .input, input.input, select.input, textarea.input {
+      display: block;
+      width: 100%;
+      min-height: 31px;
+      background: var(--elevated);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      padding: 5px 8px;
+      font-size: 12px;
+      line-height: 1.35;
+    }
+    .input::placeholder { color: var(--text-3); }
+    input.input:focus, select.input:focus, textarea.input:focus { outline: 1px solid var(--amber); outline-offset: 0; border-color: var(--amber); }
+    textarea.input { resize: vertical; min-height: 54px; }
+    .input.mono, input.mono, select.mono, textarea.mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+    /* Detail drawer */
+    .panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 13px;
+    }
+    .detail-panel { margin-top: 14px; }
+    .panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .eyebrow {
+      margin: 0;
+      font: 600 10px/1.2 var(--mono);
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: var(--text-3);
+    }
+    .panel-title { margin: 3px 0 0; font-size: 16px; font-weight: 650; line-height: 1.3; }
+    .detail-summary { margin-top: 9px; display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
+    .detail-summary p { margin: 0; }
+    .detail-desc { color: var(--text-2); }
+    .detail-stats { font-family: var(--mono); font-variant-numeric: tabular-nums; font-size: 11.5px; color: var(--text); }
+    .detail-meta { font-family: var(--mono); font-size: 10.5px; color: var(--text-3); }
+    .detail-tape { margin-top: 11px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
+    .section-label {
+      margin: 0;
+      font: 600 10.5px/1.2 var(--mono);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--text-2);
+    }
+    .tape-list { list-style: none; margin: 7px 0 0; padding: 0; }
+    .tape-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 0;
+      border-bottom: 1px solid var(--border-soft);
+      font: 500 11.5px/1.35 var(--mono);
+    }
+    .tape-row:last-child { border-bottom: 0; padding-bottom: 0; }
+    .tape-time { color: var(--text-3); font-size: 10.5px; }
+    .tape-side { font-weight: 700; font-size: 10.5px; letter-spacing: .03em; }
+    .tape-side.yes { color: var(--yes); }
+    .tape-side.no { color: var(--no); }
+    .tape-amount { color: var(--text); }
+    .tape-empty { color: var(--text-3); font: 500 11px/1.3 var(--mono); }
+
+    /* Admin / Demo console */
+    .admin-panel {
+      margin-top: 20px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+    }
+    .admin-panel > summary {
+      cursor: pointer;
+      padding: 10px 13px;
+      font-size: 12.5px;
+      font-weight: 650;
+      color: var(--text);
+      list-style-position: inside;
+    }
+    .admin-panel > summary::marker { color: var(--amber); }
+    .admin-panel[open] > summary { border-bottom: 1px solid var(--border-soft); }
+    .summary-hint { margin-left: 6px; font: 500 10.5px/1 var(--mono); color: var(--text-3); }
+    .admin-body { padding: 12px 13px 14px; display: flex; flex-direction: column; gap: 14px; }
+    .admin-note { margin: 0; font-size: 11px; line-height: 1.45; color: var(--text-3); }
+    .console-heading {
+      margin: 0 0 5px;
+      font: 600 10.5px/1.2 var(--mono);
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--text-2);
+    }
+    .admin-card {
+      background: #0F1216;
+      border: 1px solid var(--border);
+      border-radius: 5px;
+      padding: 10px 11px;
+    }
+    .admin-list { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+    .admin-row-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 8px; }
+    .admin-market-question { margin: 0; font-size: 12.5px; font-weight: 600; line-height: 1.35; }
+    .admin-market-id { margin: 2px 0 0; font: 500 10.5px/1.3 var(--mono); color: var(--text-3); }
+    .admin-pools { margin: 6px 0 0; font: 500 11px/1.35 var(--mono); color: var(--text-2); }
+    .admin-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .admin-summary { margin: 6px 0 0; font: 500 10.5px/1.45 var(--mono); color: var(--text-2); }
+    .admin-inline { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; }
+    .admin-inline .field { display: flex; flex-direction: column; gap: 4px; }
+    .token-input { width: 230px; }
+
+    .console-form {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px 10px;
+      margin-top: 8px;
+    }
+    .field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 11px; color: var(--text-2); }
+    .field-label { display: block; font-size: 11px; font-weight: 600; color: var(--text-2); letter-spacing: .015em; }
+    .span-2 { grid-column: 1 / -1; }
+    .console-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+
+    .queue-card { margin-top: 2px; }
+    .card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .card-title { margin: 0; font-size: 13px; font-weight: 650; }
+    .queue-content { margin-top: 8px; overflow-x: auto; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+    .data-table th {
+      text-align: left;
+      padding: 6px 7px;
+      border-bottom: 1px solid var(--border);
+      background: #0F1216;
+      color: var(--text-3);
+      font: 600 10px/1.2 var(--mono);
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      white-space: nowrap;
+    }
+    .data-table td {
+      text-align: left;
+      padding: 6px 7px;
+      border-bottom: 1px solid var(--border-soft);
+      color: var(--text-2);
+      vertical-align: top;
+      overflow-wrap: anywhere;
+    }
+    .data-table tr:hover td { background: #12161A; }
+    .data-table td:first-child { color: var(--text); min-width: 180px; }
+    .data-table tr:last-child td { border-bottom: 0; }
+
+    .footer {
+      margin-top: 20px;
+      padding-top: 10px;
+      border-top: 1px solid var(--border);
+      color: var(--text-3);
+      font: 500 10.5px/1.5 var(--mono);
+    }
+    .footer p { margin: 0; }
+
+    /* Place Bet order ticket modal */
+    .modal-shell {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop { position: absolute; inset: 0; background: rgba(5, 7, 9, .82); }
+    .modal-card {
+      position: relative;
+      z-index: 1;
+      width: min(760px, 100%);
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0;
+    }
+    .modal-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 12px 14px 10px;
+      border-bottom: 1px solid var(--border-soft);
+    }
+    .modal-title { margin: 2px 0 0; font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+    .modal-market {
+      margin: 0;
+      padding: 8px 14px;
+      border-bottom: 1px solid var(--border-soft);
+      font: 500 11px/1.45 var(--mono);
+      color: var(--text-2);
+    }
+    .bet-form { padding: 11px 14px 13px; display: flex; flex-direction: column; gap: 10px; }
+    .field-group { border: 0; margin: 0; padding: 0; min-width: 0; }
+    .side-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+    .side-btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--elevated);
+      color: var(--text-2);
+      border-radius: 4px;
+      padding: 8px 10px;
+      font: 700 12px/1 var(--mono);
+      letter-spacing: .04em;
+      cursor: pointer;
+    }
+    .side-btn:hover { color: var(--text); border-color: #374151; }
+    .side-yes[aria-pressed="true"] { background: var(--yes-bg); border-color: var(--yes); color: var(--yes); }
+    .side-no[aria-pressed="true"] { background: var(--no-bg); border-color: var(--no); color: var(--no); }
+    .ticket-grid { display: grid; grid-template-columns: minmax(0, 1fr) 150px; gap: 10px; align-items: start; }
+    .field-block { min-width: 0; }
+    #modal-error { margin: 0; }
+    #modal-status { min-height: 16px; }
+
+    .artifacts { display: flex; flex-direction: column; gap: 8px; padding-top: 10px; border-top: 1px solid var(--border-soft); }
+    .artifact-card { background: #0F1216; border: 1px solid var(--border); border-radius: 5px; padding: 9px 10px; }
+    .artifact-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-bottom: 6px; }
+    .artifact-title {
+      margin: 0;
+      font: 600 10.5px/1.3 var(--mono);
+      letter-spacing: .05em;
+      text-transform: uppercase;
+      color: var(--text-2);
+    }
+    .code-block {
+      display: block;
+      margin: 0;
+      padding: 7px 8px;
+      background: var(--elevated);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      color: var(--text);
+      font-size: 11px;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      word-break: break-all;
+    }
+    .memo-block { font-size: 10.5px; }
+    .qr-card { display: flex; flex-direction: column; align-items: flex-start; }
+    #qr-output {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: fit-content;
+      max-width: 100%;
+      margin: 8px auto 0;
+      padding: 10px;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 4px;
+    }
+    #qr-output:empty { display: none; }
+    #qr-output svg { display: block; width: auto; height: auto; max-width: 100%; background: #ffffff; padding: 0; border-radius: 0; }
+    .sim-area { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 2px; }
+    .sim-area .hint { margin: 0; flex: 1 1 220px; }
+
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 18px;
+      transform: translateX(-50%);
+      z-index: 60;
+      max-width: 90vw;
+      background: var(--elevated);
+      border: 1px solid var(--amber-border);
+      border-radius: 5px;
+      padding: 8px 12px;
+      color: var(--text);
+      font-size: 12px;
+      line-height: 1.4;
+    }
+
+    @media (max-width: 1024px) {
+      .markets-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+    @media (max-width: 720px) {
+      .page-shell { padding: 0 12px 22px; }
+      .console-form { grid-template-columns: 1fr; }
+      .ticket-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+      .markets-grid { grid-template-columns: 1fr; }
+      .topbar { align-items: flex-start; }
+    }
   </style>
 </head>
-<body class="bg-slate-950 text-slate-100 antialiased">
-  <div id="app-shell" class="page-shell max-w-6xl mx-auto px-4 py-6">
-    <header class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-4 mb-6">
-      <div>
-        <p class="text-xs uppercase tracking-[0.25em] text-sky-400 font-semibold">Zcash Build Weekend Kazakhstan 2026</p>
-        <h1 class="text-2xl md:text-3xl font-bold tracking-tight">Z-Predict <span class="text-slate-400 font-normal">· zpoly</span></h1>
-        <p class="text-sm text-slate-400 mt-1">Private binary parimutuel market · shielded ZEC memo payments · testnet / simulated only</p>
+<body class="app-body">
+  <div id="app-shell" class="page-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-line">
+          <span class="brand-mark" aria-hidden="true">Z</span>
+          <h1 class="brand-title">zpoly</h1>
+          <span id="mode-badge" class="badge-sim" hidden>SIMULATED</span>
+        </div>
+        <p class="brand-sub">Private parimutuel prediction markets · shielded ZEC · testnet / simulated only</p>
       </div>
-      <div class="flex flex-wrap items-center gap-3">
-        <span id="mode-badge" class="badge-sim" hidden>SIMULATED</span>
-        <a href="/admin" class="text-sm underline text-sky-300">Admin view</a>
-        <a href="#admin-demo-panel" class="text-sm underline text-sky-300">Admin / Demo panel</a>
-      </div>
+      <nav class="top-nav" aria-label="Navigation">
+        <a href="/admin" class="top-link">Admin view</a>
+        <a href="#admin-demo-panel" class="top-link">Admin / Demo panel</a>
+      </nav>
     </header>
 
     <main>
       <section id="public-view" aria-labelledby="markets-heading">
-        <div class="flex flex-wrap items-end justify-between gap-3 mb-4">
+        <div class="section-head">
           <div>
-            <h2 id="markets-heading" class="text-xl font-semibold">Prediction markets</h2>
-            <p class="text-sm text-slate-400">Pools, implied probabilities, and multipliers refresh automatically (within 5 seconds). Payout addresses and per-bet data are never public.</p>
+            <h2 id="markets-heading" class="section-title">Prediction markets</h2>
+            <p class="section-sub">Pools, implied odds, and multipliers refresh within 5 s. Payout addresses and per-bet data stay private.</p>
           </div>
-          <div id="market-filters" class="flex flex-wrap gap-2" role="group" aria-label="Filter markets">
+          <div id="market-filters" class="segmented" role="group" aria-label="Filter markets">
             <button type="button" id="filter-all" class="filter-btn" data-filter="all" aria-pressed="true">All</button>
             <button type="button" id="filter-active" class="filter-btn" data-filter="active" aria-pressed="false">Active</button>
             <button type="button" id="filter-resolved" class="filter-btn" data-filter="resolved" aria-pressed="false">Resolved</button>
           </div>
         </div>
 
-        <p id="markets-status" class="text-sm text-slate-400 mb-4" role="status" aria-live="polite">Loading markets…</p>
-        <div id="markets-grid" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3"></div>
+        <p id="markets-status" class="status-line muted" role="status" aria-live="polite">Loading markets…</p>
+        <div id="markets-grid" class="markets-grid"></div>
 
-        <section id="market-detail" class="fallback-card mt-6" aria-labelledby="detail-title" hidden>
-          <div class="flex items-start justify-between gap-3">
+        <section id="market-detail" class="panel detail-panel" aria-labelledby="detail-title" hidden>
+          <div class="panel-head">
             <div>
-              <p class="text-xs uppercase tracking-wider text-sky-400 font-semibold">Market detail</p>
-              <h2 id="detail-title" class="text-xl font-semibold mt-1">Market</h2>
+              <p class="eyebrow">Market detail</p>
+              <h2 id="detail-title" class="panel-title">Market</h2>
             </div>
-            <button type="button" id="detail-close" aria-label="Close market detail">Close</button>
+            <button type="button" id="detail-close" class="btn btn-sm btn-ghost" aria-label="Close market detail">Close</button>
           </div>
-          <div id="detail-summary" class="mt-3 text-sm text-slate-300"></div>
-          <div class="mt-4">
-            <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">Recent anonymous bets</h3>
-            <p class="text-xs text-slate-500 mt-1">Only side, amount, and ingestion time are shown from the capped public tape (max 10, newest first).</p>
-            <ul id="detail-recent-bets" class="mt-2 space-y-1 text-sm"></ul>
+          <div id="detail-summary" class="detail-summary"></div>
+          <div class="detail-tape">
+            <h3 class="section-label">Recent anonymous bets</h3>
+            <p class="hint">Side, amount, and ingestion time only from the capped public tape (max 10, newest first).</p>
+            <ul id="detail-recent-bets" class="tape-list"></ul>
           </div>
         </section>
       </section>
 
-      <details id="admin-demo-panel" class="fallback-card mt-8">
-        <summary class="text-lg">Admin / Demo panel <span class="text-sm font-normal text-slate-400">(collapsible; auto-opens on /admin)</span></summary>
-        <div class="mt-4 space-y-6">
-          <p class="text-xs text-slate-400">The admin token is kept only in page memory for this tab. It is never written to localStorage, cookies, or the URL. Payout addresses appear only in the token-gated payout queue below.</p>
+      <details id="admin-demo-panel" class="admin-panel">
+        <summary>Admin / Demo panel <span class="summary-hint">collapsible · auto-opens on /admin</span></summary>
+        <div class="admin-body">
+          <p class="admin-note">Admin token stays in page memory for this tab — never localStorage, cookies, or URL. Payout addresses appear only in the token-gated queue below.</p>
 
           <section aria-labelledby="admin-auth-heading">
-            <h3 id="admin-auth-heading" class="text-sm font-semibold uppercase tracking-wider text-slate-400">Admin token</h3>
-            <div class="flex flex-wrap items-end gap-2 mt-2">
-              <label class="text-sm" for="admin-token">Admin token
-                <input id="admin-token" type="password" autocomplete="off" spellcheck="false" placeholder="ADMIN_TOKEN" class="block mt-1 w-64">
+            <h3 id="admin-auth-heading" class="console-heading">Admin token</h3>
+            <div class="admin-inline">
+              <label class="field" for="admin-token">Admin token
+                <input id="admin-token" type="password" autocomplete="off" spellcheck="false" placeholder="ADMIN_TOKEN" class="input mono token-input">
               </label>
-              <button type="button" id="admin-load-btn">Load admin</button>
-              <span id="admin-status" class="text-sm" role="status" aria-live="polite"></span>
+              <button type="button" id="admin-load-btn" class="btn btn-amber-outline">Load admin</button>
+              <span id="admin-status" class="status-line mono" role="status" aria-live="polite"></span>
             </div>
           </section>
 
           <section id="quick-simulate-section" aria-labelledby="quick-sim-heading" hidden>
-            <h3 id="quick-sim-heading" class="text-sm font-semibold uppercase tracking-wider text-slate-400">Quick simulated bet</h3>
-            <form id="quick-simulate-form" class="grid gap-3 md:grid-cols-2 mt-2" novalidate>
-              <label class="text-sm" for="quick-market">Market
-                <select id="quick-market" class="block mt-1 w-full"></select>
+            <h3 id="quick-sim-heading" class="console-heading">Quick simulated bet</h3>
+            <form id="quick-simulate-form" class="console-form" novalidate>
+              <label class="field" for="quick-market">Market
+                <select id="quick-market" class="input"></select>
               </label>
-              <label class="text-sm" for="quick-side">Side
-                <select id="quick-side" class="block mt-1 w-full">
+              <label class="field" for="quick-side">Side
+                <select id="quick-side" class="input">
                   <option value="YES">YES</option>
                   <option value="NO">NO</option>
                 </select>
               </label>
-              <label class="text-sm" for="quick-amount">Amount (ZEC)
-                <input id="quick-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.50" class="block mt-1 w-full">
+              <label class="field" for="quick-amount">Amount (ZEC)
+                <input id="quick-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.50" class="input mono">
               </label>
-              <label class="text-sm" for="quick-payout-address">Payout address (testnet u1-like UA)
-                <input id="quick-payout-address" type="text" autocomplete="off" spellcheck="false" placeholder="utest1..." class="block mt-1 w-full">
+              <label class="field" for="quick-payout-address">Payout address (testnet UA)
+                <input id="quick-payout-address" type="text" autocomplete="off" spellcheck="false" placeholder="utest1..." class="input mono">
               </label>
-              <div class="flex flex-wrap items-center gap-2 md:col-span-2">
-                <button type="submit" id="quick-simulate-btn">Simulate bet</button>
-                <span id="quick-simulate-result" class="text-sm" role="status" aria-live="polite"></span>
+              <div class="console-actions span-2">
+                <button type="submit" id="quick-simulate-btn" class="btn btn-sm">Simulate bet</button>
+                <span id="quick-simulate-result" class="status-line" role="status" aria-live="polite"></span>
               </div>
-              <p id="quick-simulate-error" class="error text-sm md:col-span-2" role="alert"></p>
+              <p id="quick-simulate-error" class="error span-2" role="alert"></p>
             </form>
           </section>
-          <p id="simulator-off-note" class="text-sm text-slate-400" hidden>Simulator is disabled (ENABLE_SIMULATOR=false or real mode). Quick simulation and modal simulation are unavailable.</p>
+          <p id="simulator-off-note" class="hint" hidden>Simulator disabled (ENABLE_SIMULATOR=false or real mode). Quick and modal simulation are unavailable.</p>
 
           <section aria-labelledby="create-market-heading">
-            <h3 id="create-market-heading" class="text-sm font-semibold uppercase tracking-wider text-slate-400">Create market (admin)</h3>
-            <form id="create-market-form" class="grid gap-3 md:grid-cols-2 mt-2" novalidate>
-              <label class="text-sm" for="create-market-id">Market id (lowercase slug)
-                <input id="create-market-id" type="text" autocomplete="off" placeholder="my-new-market" class="block mt-1 w-full">
+            <h3 id="create-market-heading" class="console-heading">Create market (admin)</h3>
+            <form id="create-market-form" class="console-form" novalidate>
+              <label class="field" for="create-market-id">Market id (lowercase slug)
+                <input id="create-market-id" type="text" autocomplete="off" placeholder="my-new-market" class="input mono">
               </label>
-              <label class="text-sm" for="create-market-closes-at">Closes at (UTC ISO-8601)
-                <input id="create-market-closes-at" type="text" autocomplete="off" placeholder="2030-01-01T00:00:00Z" class="block mt-1 w-full">
+              <label class="field" for="create-market-closes-at">Closes at (UTC ISO-8601)
+                <input id="create-market-closes-at" type="text" autocomplete="off" placeholder="2030-01-01T00:00:00Z" class="input mono">
               </label>
-              <label class="text-sm md:col-span-2" for="create-market-question">Question
-                <input id="create-market-question" type="text" autocomplete="off" maxlength="280" class="block mt-1 w-full">
+              <label class="field span-2" for="create-market-question">Question
+                <input id="create-market-question" type="text" autocomplete="off" maxlength="280" class="input">
               </label>
-              <label class="text-sm md:col-span-2" for="create-market-description">Description (optional)
-                <textarea id="create-market-description" rows="2" maxlength="2000" class="block mt-1 w-full"></textarea>
+              <label class="field span-2" for="create-market-description">Description (optional)
+                <textarea id="create-market-description" rows="2" maxlength="2000" class="input"></textarea>
               </label>
-              <label class="text-sm md:col-span-2" for="create-market-address">Market receiving shielded address (optional in simulated mode; required in real mode)
-                <input id="create-market-address" type="text" autocomplete="off" spellcheck="false" placeholder="utest1..." class="block mt-1 w-full">
+              <label class="field span-2" for="create-market-address">Shielded address (optional simulated · required real)
+                <input id="create-market-address" type="text" autocomplete="off" spellcheck="false" placeholder="utest1..." class="input mono">
               </label>
-              <div class="flex flex-wrap items-center gap-2 md:col-span-2">
-                <button type="submit" id="create-market-btn">Create market</button>
-                <span id="create-market-result" class="text-sm" role="status" aria-live="polite"></span>
+              <div class="console-actions span-2">
+                <button type="submit" id="create-market-btn" class="btn btn-sm">Create market</button>
+                <span id="create-market-result" class="status-line" role="status" aria-live="polite"></span>
               </div>
-              <p id="create-market-error" class="error text-sm md:col-span-2" role="alert"></p>
+              <p id="create-market-error" class="error span-2" role="alert"></p>
             </form>
           </section>
 
           <section aria-labelledby="admin-markets-heading">
-            <h3 id="admin-markets-heading" class="text-sm font-semibold uppercase tracking-wider text-slate-400">Markets &amp; resolution</h3>
-            <div id="admin-markets" class="mt-2 space-y-3"></div>
+            <h3 id="admin-markets-heading" class="console-heading">Markets &amp; resolution</h3>
+            <div id="admin-markets" class="admin-list"></div>
           </section>
 
-          <section id="admin-payout-queue" class="admin-card" aria-labelledby="admin-queue-title" hidden>
-            <div class="flex items-start justify-between gap-3">
+          <section id="admin-payout-queue" class="admin-card queue-card" aria-labelledby="admin-queue-title" hidden>
+            <div class="card-head">
               <div>
-                <h3 id="admin-queue-title" class="font-semibold">Payout queue</h3>
-                <p id="admin-queue-meta" class="text-xs text-slate-400 mt-1"></p>
+                <h3 id="admin-queue-title" class="card-title">Payout queue</h3>
+                <p id="admin-queue-meta" class="hint mono"></p>
               </div>
-              <button type="button" id="admin-queue-close">Close queue</button>
+              <button type="button" id="admin-queue-close" class="btn btn-sm btn-ghost">Close queue</button>
             </div>
-            <div id="admin-queue-content" class="mt-3 overflow-x-auto text-sm"></div>
+            <div id="admin-queue-content" class="queue-content"></div>
           </section>
         </div>
       </details>
     </main>
 
-    <footer class="mt-10 border-t border-slate-800 pt-4 text-xs text-slate-500">
-      <p>Z-Predict demo: testnet or simulated ZEC only. No real payouts are broadcast. All data shown is public aggregates, capped recent-bet metadata, and aggregate payout status.</p>
+    <footer class="footer">
+      <p>zpoly demo: testnet or simulated ZEC only. No real payouts are broadcast. Public data is limited to aggregates, capped recent-bet metadata, and payout status.</p>
     </footer>
   </div>
 
@@ -192,70 +718,71 @@
   <div id="place-bet-modal" class="modal-shell" role="dialog" aria-modal="true" aria-labelledby="place-bet-title" hidden>
     <div id="modal-backdrop" class="modal-backdrop" aria-hidden="true"></div>
     <div class="modal-card" role="document">
-      <div class="flex items-start justify-between gap-3">
+      <div class="modal-head">
         <div>
-          <p class="text-xs uppercase tracking-wider text-sky-400 font-semibold">Shielded bet builder</p>
-          <h2 id="place-bet-title" class="text-xl font-semibold">Place Bet</h2>
+          <p class="eyebrow">Shielded bet builder</p>
+          <h2 id="place-bet-title" class="modal-title">Place Bet</h2>
         </div>
-        <button type="button" id="modal-close" aria-label="Close Place Bet">Close</button>
+        <button type="button" id="modal-close" class="btn btn-sm btn-ghost" aria-label="Close Place Bet">Close</button>
       </div>
-      <p id="modal-market-summary" class="text-sm text-slate-300 mt-2"></p>
+      <p id="modal-market-summary" class="modal-market"></p>
 
-      <form id="bet-form" class="mt-4 space-y-4" novalidate>
-        <fieldset>
-          <legend class="text-sm font-semibold">Choose a side (required)</legend>
-          <div class="flex gap-2 mt-2">
-            <button type="button" id="side-yes" class="side-btn" data-side="YES" aria-pressed="false">YES</button>
-            <button type="button" id="side-no" class="side-btn" data-side="NO" aria-pressed="false">NO</button>
+      <form id="bet-form" class="bet-form" novalidate>
+        <fieldset class="field-group">
+          <legend class="field-label">Side <span class="hint-inline">required</span></legend>
+          <div class="side-toggle">
+            <button type="button" id="side-yes" class="side-btn side-yes" data-side="YES" aria-pressed="false">YES</button>
+            <button type="button" id="side-no" class="side-btn side-no" data-side="NO" aria-pressed="false">NO</button>
           </div>
         </fieldset>
 
-        <div>
-          <label class="text-sm font-semibold" for="payout-address">Your Zcash payout address (shielded unified address)</label>
-          <input id="payout-address" type="text" autocomplete="off" spellcheck="false" placeholder="utest1..." class="block mt-1 w-full">
-          <p class="text-xs text-slate-500 mt-1">Testnet unified address (utest1...). Transparent addresses are rejected. This value is used only in the memo and is never shown publicly.</p>
+        <div class="ticket-grid">
+          <div class="field-block">
+            <label class="field-label" for="payout-address">Payout address <span class="hint-inline">shielded testnet UA</span></label>
+            <input id="payout-address" type="text" autocomplete="off" spellcheck="false" placeholder="utest1..." class="input mono">
+            <p class="hint">utest1… only; transparent addresses rejected. Used only in the memo, never shown publicly.</p>
+          </div>
+          <div class="field-block">
+            <label class="field-label" for="bet-amount">Amount (ZEC) <span class="hint-inline">optional</span></label>
+            <input id="bet-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.50" class="input mono">
+            <p class="hint">Up to 8 decimals · QR prefill only · never in the memo.</p>
+          </div>
         </div>
 
-        <div>
-          <label class="text-sm font-semibold" for="bet-amount">Amount in ZEC (optional)</label>
-          <input id="bet-amount" type="text" inputmode="decimal" autocomplete="off" placeholder="0.50" class="block mt-1 w-full">
-          <p class="text-xs text-slate-500 mt-1">Up to 8 decimal places. This is only a QR/wallet prefill; the stake is the confirmed amount actually received on-chain. The memo never contains an amount.</p>
-        </div>
+        <p id="modal-error" class="error" role="alert" hidden></p>
 
-        <p id="modal-error" class="error text-sm" role="alert" hidden></p>
-
-        <section id="bet-artifacts" class="space-y-4" aria-live="polite" hidden>
-          <div class="admin-card">
-            <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">1. Send shielded ZEC to this market address</h3>
-            <div class="flex flex-wrap items-start gap-2 mt-2">
-              <code id="shielded-address-output" class="mono text-sm flex-1"></code>
-              <button type="button" id="copy-address-btn">Copy address</button>
+        <section id="bet-artifacts" class="artifacts" aria-live="polite" hidden>
+          <div class="artifact-card">
+            <div class="artifact-head">
+              <h3 class="artifact-title">1. Send shielded ZEC to market address</h3>
+              <button type="button" id="copy-address-btn" class="btn btn-sm">Copy address</button>
             </div>
+            <code id="shielded-address-output" class="mono code-block"></code>
           </div>
 
-          <div class="admin-card">
-            <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">2. Paste this JSON memo into the wallet memo field</h3>
-            <div class="flex flex-wrap items-start gap-2 mt-2">
-              <pre id="memo-output" class="mono text-xs flex-1 whitespace-pre-wrap"></pre>
-              <button type="button" id="copy-memo-btn">Copy memo</button>
+          <div class="artifact-card">
+            <div class="artifact-head">
+              <h3 class="artifact-title">2. Paste JSON memo into wallet memo</h3>
+              <button type="button" id="copy-memo-btn" class="btn btn-sm">Copy memo</button>
             </div>
+            <pre id="memo-output" class="mono code-block memo-block"></pre>
           </div>
 
-          <div class="admin-card">
-            <h3 class="text-sm font-semibold uppercase tracking-wider text-slate-400">3. Scan the payment QR (ZIP-321, generated locally)</h3>
-            <div id="qr-output" class="mt-2"></div>
-            <p id="qr-error" class="error text-sm mt-2" role="alert" hidden></p>
+          <div class="artifact-card qr-card">
+            <h3 class="artifact-title">3. Scan payment QR <span class="hint-inline">ZIP-321 · generated locally</span></h3>
+            <div id="qr-output"></div>
+            <p id="qr-error" class="error" role="alert" hidden></p>
           </div>
 
-          <p id="artifact-helper" class="text-xs text-slate-400">The optional amount is only a QR/wallet prefill; your stake is the confirmed amount received on-chain. Public views show aggregate pools/odds, a capped recent anonymous bet tape (<code>side</code>, <code>amount_zatoshi</code>, <code>created_at</code> only), and aggregate payout status — never payout addresses, transaction references, or memos.</p>
+          <p id="artifact-helper" class="hint">The optional amount is only a QR/wallet prefill; your stake is the confirmed amount received on-chain. Public views expose only pools/odds, a capped anonymous tape (side, amount, time), and aggregate payout status — never addresses, txids, or memos.</p>
 
-          <div id="modal-simulator-area" class="flex flex-wrap items-center gap-2" hidden>
-            <button type="button" id="modal-simulate-btn">Simulate this bet</button>
-            <span id="modal-simulate-hint" class="text-xs text-slate-400"></span>
+          <div id="modal-simulator-area" class="sim-area" hidden>
+            <button type="button" id="modal-simulate-btn" class="btn btn-sm">Simulate this bet</button>
+            <span id="modal-simulate-hint" class="hint"></span>
           </div>
         </section>
 
-        <p id="modal-status" class="text-sm" role="status" aria-live="polite"></p>
+        <p id="modal-status" class="status-line" role="status" aria-live="polite"></p>
       </form>
     </div>
   </div>

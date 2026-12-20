@@ -22,9 +22,9 @@ Template alignment: unchanged (Spec Kit constitution structure)
 Follow-up TODOs: none
 -->
 
-# Z-Predict Constitution
+# zpoly Constitution
 
-Z-Predict is a private prediction-market MVP for Zcash Build Weekend Kazakhstan 2026: a
+zpoly is a private prediction-market MVP for Zcash Build Weekend Kazakhstan 2026: a
 parimutuel market with a centralized backend and Zcash shielded payments as its only value
 rail. This constitution is binding on every specification, plan, task, commit, test, and demo
 asset. When deadline pressure conflicts with these rules, reduce scope; never violate
@@ -34,7 +34,7 @@ Principles I–VI.
 
 ### I. Parimutuel-Only Hybrid Architecture (NON-NEGOTIABLE)
 
-Z-Predict combines a centralized application backend with Zcash shielded payments. It is not
+zpoly combines a centralized application backend with Zcash shielded payments. It is not
 a decentralized exchange, and it MUST NOT pretend to be one.
 
 - Each market has exactly two outcomes, `YES` and `NO`, and one pool per outcome. Each
@@ -209,7 +209,7 @@ selection and honest labeling keep the project truthful.
 
 ### V. Ruthless Scope Discipline (NON-NEGOTIABLE)
 
-Z-Predict has one happy path, one admin market-creation action, and one resolution action.
+zpoly has one happy path, one admin market-creation action, and one resolution action.
 Everything else is out of scope.
 
 - The complete MVP path: view the three seeded open markets with aggregate pools, odds, and
