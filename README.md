@@ -136,8 +136,9 @@ Wallet (testnet utest1... address + encrypted JSON memo <=512 bytes)
   CDN for styling plus inline fallback CSS so core flows work when the CDN is blocked; vanilla
   JavaScript, no Node/npm/build step; local vendored MIT QR encoder (no external QR service).
 - **Tests**: pytest `9.2.0` + httpx `0.28.1`; offline, temporary SQLite databases.
-- **Scripts**: `scripts/seed.py` and `scripts/simulate_bet.py` are HTTP-only clients (standard
-  library `urllib`) and never import the database layer.
+- **Scripts**: `scripts/seed.py`, `scripts/simulate_bet.py`, and the optional
+  `scripts/ingest_testnet_tx.py` helper are HTTP-only clients (standard library `urllib`) and
+  never import the database layer.
 
 ### Demo data and payout example (implemented)
 
@@ -312,6 +313,7 @@ static/app.js                        # polling, cards, filters, countdowns, deta
 static/qr.js                         # local vendored MIT qrcode-generator wrapped as window.ZpolyQR.toSvg
 scripts/seed.py                      # HTTP-only idempotent seeding (CLI --base-url, ADMIN_TOKEN env)
 scripts/simulate_bet.py              # HTTP-only five-bet fixture client (CLI --base-url, --market-id)
+scripts/ingest_testnet_tx.py         # optional HTTP-only helper: forward a Testnet tx payload to /api/zcash/ingest
 tests/conftest.py                    # temp DB, Settings, TestClient, admin/ingest header, market/simulate fixtures
 tests/test_zcash_client.py           # memo schema, address validation, adapters
 tests/test_pool_math.py              # pure math + DB resolution/replay/rounding/VOID/real mode/concurrency/timed 100-bet
@@ -391,6 +393,33 @@ Both scripts accept `--base-url` (default `http://127.0.0.1:8000`). `scripts/see
 `dev-admin-token-change-me`), so set `ADMIN_TOKEN` if you changed it in `.env`. The dev admin
 token is a placeholder for local simulated demos only; change it before exposing the app, and
 never commit a real `.env`.
+
+### Optional helper: forward a real Testnet transaction payload
+
+`scripts/ingest_testnet_tx.py` is an optional HTTP-only helper for a real Zcash Testnet
+transaction observed externally. It builds the canonical JSON memo from the CLI arguments and
+sends the normalized payload to `POST /api/zcash/ingest` with `X-Ingest-Token`; it never queries
+the chain and never hardcodes a token. Read the token from the `INGEST_TOKEN` environment
+variable (preferred) or pass `--ingest-token`:
+
+```bash
+export INGEST_TOKEN="your-ingest-token"   # PowerShell: $env:INGEST_TOKEN = "your-ingest-token"
+python scripts/ingest_testnet_tx.py \
+  --base-url http://127.0.0.1:8000 \
+  --txid <real-testnet-txid> \
+  --market-id zec-above-100-2026 \
+  --side YES \
+  --amount-zatoshi 50000000 \
+  --payout-addr utest1... \
+  --confirmations 3
+```
+
+The helper validates `side` (`YES`/`NO`), positive integer `amount_zatoshi`, and non-empty
+`payout_addr` before sending. It prints `ACCEPTED` for HTTP `200`/`201`, `PENDING confirmations`
+for HTTP `202` (below the server's `MIN_CONFIRMATIONS`; no pool change), and `DUPLICATE txid` for
+an idempotent replay (the ingest endpoint returns HTTP `200` with `duplicate: true`, or a `409`
+duplicate error if a deployment maps it that way). Other errors (for example `401` or a closed
+market) go to stderr with a non-zero exit code. The default simulated mode is unchanged.
 
 To resolve the fixture market from a terminal (or use the Admin / Demo panel in `/admin`):
 
